@@ -31,6 +31,7 @@ interface MediaItem {
 }
 
 interface WireAddress {
+  url_key?: string
   uri?: string
   url_list?: unknown
   data_size?: unknown
@@ -40,7 +41,7 @@ interface WireAddress {
 
 interface WireVariant {
   play_addr?: WireAddress
-  video_extra?: { definition?: string } | string
+  video_extra?: { definition?: string; v_gear_id?: string } | string
   gear_name?: string
   bit_rate?: unknown
   is_bytevc1?: number
@@ -51,6 +52,7 @@ interface WireVariant {
 interface WireVideo {
   bit_rate?: WireVariant[]
   play_addr_h264?: WireAddress
+  play_addr_265?: WireAddress
   play_addr?: WireAddress
   download_addr?: WireAddress
   origin_cover?: unknown
@@ -195,9 +197,18 @@ function sourceFromAddress(address: WireAddress | undefined, entry: WireVariant 
 
 export function videoSources(video: WireVideo = {}): MediaSource[] {
   const variants = Array.isArray(video.bit_rate) ? video.bit_rate : []
-  const sources = variants.filter((entry): entry is WireVariant => isObject(entry)).map(entry => sourceFromAddress(entry.play_addr, entry)).filter((source): source is MediaSource => Boolean(source))
-  for (const [key, h264] of [["play_addr_h264", true], ["play_addr", false], ["download_addr", false]] as const) {
-    const source = sourceFromAddress(video[key], { h264 })
+  const rows = variants.filter((entry): entry is WireVariant => isObject(entry))
+  const marked = (value: unknown) => typeof value === "string" && /bytevc2|bvc2/iu.test(value)
+  const unsupported = rows.filter(entry => (entry.is_bytevc1 ?? 0) > 1 || marked(entry.play_addr?.url_key) ||
+    marked(jsonObject<{ v_gear_id?: string }>(entry.video_extra).v_gear_id))
+  const blockedUrls = new Set(unsupported.flatMap(entry => sourceFromAddress(entry.play_addr, entry)?.urls ?? []))
+  const compatible = (address?: WireAddress) => !marked(address?.url_key) &&
+    !(sourceFromAddress(address)?.urls.some(url => blockedUrls.has(url)))
+  const sources = rows.filter(entry => !unsupported.includes(entry) && compatible(entry.play_addr))
+    .map(entry => sourceFromAddress(entry.play_addr, entry)).filter((source): source is MediaSource => Boolean(source))
+  for (const [key, h264] of [["play_addr_h264", true], ["play_addr_265", false], ["play_addr", false], ["download_addr", false]] as const) {
+    if (!compatible(video[key])) continue
+    const source = sourceFromAddress(video[key], { h264, ...(key === "play_addr_265" ? { is_bytevc1: 1 } : {}) })
     if (source && !sources.some(item => item.urls.join("\n") === source.urls.join("\n"))) sources.push(source)
   }
   return sources

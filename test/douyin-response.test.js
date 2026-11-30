@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { fetchWebDetail } from "../services/douyin/api.ts"
-import { normalizeDouyinWork, selectVideoSources } from "../services/douyin/model.ts"
+import { normalizeDouyinWork, selectVideoSources, videoSources } from "../services/douyin/model.ts"
 import { detailFromRouter } from "../services/douyin/ssr.ts"
 import { DouyinService } from "../services/douyin/service.ts"
 
@@ -8,6 +8,20 @@ const id = "7656832159801511209"
 const other = "7681200077788977514"
 const image = "https://fixture.douyinpic.com/image.png"
 const clip = "https://fixture.douyincdn.com/clip.mp4"
+
+test("ByteVC2 sources cannot return through fallback aliases and HEVC fallback stays available", () => {
+  for (const marker of [{ is_bytevc1: 2 }, { video_extra: '{"v_gear_id":"bvc2_1080p"}' },
+    { play_addr: { url_list: [clip], url_key: "video_bytevc2" } }]) {
+    const video = { bit_rate: [{ play_addr: { url_list: [clip] }, ...marker }],
+      play_addr: { url_list: [clip] }, download_addr: { url_list: [clip] },
+      play_addr_h264: { url_list: [clip] }, play_addr_265: { url_list: [clip + "?hevc=1"] } }
+    expect(videoSources(video)).toMatchObject([{ urls: [clip + "?hevc=1"], codec: "h265" }])
+    expect(videoSources({ ...video, play_addr_265: undefined })).toEqual([])
+    expect(videoSources({ ...video, play_addr_h264: { url_list: [clip + "?avc=1"] } })[0])
+      .toMatchObject({ urls: [clip + "?avc=1"], codec: "h264" })
+  }
+  expect(videoSources({ play_addr_h264: { url_key: "bvc2_fallback", url_list: [clip] } })).toEqual([])
+});
 
 test("抖音作品回包只接受完整对象及对应的精确编号", async () => {
   const read = payload => fetchWebDetail(id, "", {

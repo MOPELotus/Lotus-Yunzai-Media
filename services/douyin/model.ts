@@ -1,6 +1,7 @@
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
+import { imageStickers, type ImageSticker } from "./image-stickers.ts";
 import { load } from "cheerio"
 import { DouyinError } from "./http.ts"
 
@@ -20,6 +21,7 @@ type ArticleBlock =
   | { type: "image"; urls: string[]; caption?: string }
 
 interface MediaItem {
+  stickers?: ImageSticker[]
   index: number
   type: "image" | "video" | "live_photo"
   urls: string[]
@@ -61,6 +63,7 @@ interface WireVideo {
 }
 
 interface WireImage extends WireAddress {
+  interaction_stickers?: unknown
   clip_type?: number
   video?: WireVideo
 }
@@ -102,6 +105,7 @@ interface WireArticle {
 }
 
 export interface AwemeDetail {
+  interaction_stickers?: unknown
   aweme_id?: string | number
   aweme_type?: number
   images?: WireImage[]
@@ -308,9 +312,11 @@ export function normalizeDouyinWork(detail: AwemeDetail, { source = "web", expec
     const type = image.clip_type === 4 && motion.length ? "video" : motion.length || image.clip_type === 5 ? "live_photo" : "image"
     if (!urls.length && !motion.length) warnings.push($t("services.douyin.model.text_a8a80c974c", { "value1": index + 1 }))
     if ((type === "live_photo" || image.clip_type === 4) && !motion.length) warnings.push($t("services.douyin.model.text_8118ce59de", { "value1": index + 1 }))
+    const stickers = imageStickers(detail.interaction_stickers, image.interaction_stickers, index)
     const assetId = typeof image.uri === "string" && /^[a-zA-Z0-9_/.~-]{1,240}$/u.test(image.uri) ? image.uri : undefined
     return { index: index + 1, type, urls, sources: motion, ...(assetId ? { assetId } : {}),
-      width: positive(image.width), height: positive(image.height) }
+      width: positive(image.width), height: positive(image.height),
+      ...(stickers.length ? { stickers } : {}) }
   })
   const article = isArticle ? articleBlocks(articleInfo || {}, warnings) : undefined
   const sources = isArticle || images.length ? [] : videoSources(detail.video || {})

@@ -1,3 +1,4 @@
+import { composeImageStickers } from "./image-stickers.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -265,6 +266,14 @@ export class DouyinService {
               const replacement = fresh.media.find(entry => entry.index === item.index)
               if (!replacement) throw firstError
               result = await downloadItem(kind === "image" ? [{ urls: replacement.urls }] : selectVideoSources(replacement.sources, download), `${prefix}-${suffix}`, kind)
+            }
+            if(kind === "image" && item.stickers?.length){
+              const image = await composeImageStickers(await fs.readFile(result.file),item.stickers,signal);
+              const target = result.file + '.stickers.png';
+              const cap=download.max_estimated_size_mb*1024*1024;
+              if(cap>0 && consumed-result.sizeBytes+image.png.byteLength>cap)throw new Error('image_size_limit');
+              await fs.writeFile(target,image.png);await fs.unlink(result.file);
+              consumed += image.png.byteLength-result.sizeBytes;result={...result,file:target,sizeBytes:image.png.byteLength};
             }
             files.push(result.file); artifacts.push({ ...result, index: item.index })
             return true

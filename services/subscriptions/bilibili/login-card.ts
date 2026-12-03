@@ -19,7 +19,7 @@ async function loadFont() {
     join(builtinResourceDirectory("social/yuki"), "fonts/OPSans.woff2"),
     join(builtinResourceDirectory("core/passport"), "fonts/MiSans-VF.ttf")]) {
     if (await Bun.file(file).exists()) {
-      const families = FontLibrary.use("MediaSubscriptionLogin", [file])
+      const families = FontLibrary.load("MediaSubscriptionLogin", [file])
       if (families) font = `"MediaSubscriptionLogin", ${builtinFontFallback}`
       return
     }

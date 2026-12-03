@@ -102,7 +102,7 @@ async function init() {
   ["MiSans", [path.join(resourcesPath,"fonts/MiSans-VF.ttf"),resolveData("atlas/theme/fonts/MiSans-VF.ttf"),path.join(builtinResourceDirectory("core/passport"),"fonts/MiSans-VF.ttf")]],
  ] as const) {
   for (const candidate of candidates) {
-   if (await Bun.file(candidate).exists()) { FontLibrary.use(name,[candidate]); break }
+   if (await Bun.file(candidate).exists()) { FontLibrary.load(name,[candidate]); break }
   }
  }
  fontsLoaded=true

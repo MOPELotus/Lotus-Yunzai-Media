@@ -1,0 +1,12 @@
+# 来源与许可索引
+
+本文件用于记录 `media` 子仓的外部参考来源、固定采用点与许可文件。历史采用点仅代表对应范围的基线，不代表已同步上游全部后续提交。
+
+## 主要参考来源
+
+- **解析、媒体服务与图卡**：以 [Lotus-ReFactor eaf76753](https://github.com/MOPELotus/Lotus-ReFactor/tree/eaf7675324dae64e51652bf9669ef93247d02b42) 为基线，保留 [原许可](LICENSE)；合伙人评分与乐评参考 [e28c6df](https://github.com/MOPELotus/Lotus-ReFactor/tree/e28c6df5fd6212ce5943b4a9f7fba6e2bca32653)。
+- **动态订阅与图卡结构**：来源于 [snowtafir/yuki-plugin](https://github.com/snowtafir/yuki-plugin/tree/b1d8fecf41d03f92746bb2404b0b0381a24103a5)（`b1d8fecf`），保留 MIT 许可。
+- **抖音服务**：见 [services/douyin/SOURCES.md](services/douyin/SOURCES.md)。
+- **SM3 哈希**：使用 [sm-crypto](https://github.com/JuneAndGreen/sm-crypto) 的 MIT 许可实现。
+
+详细说明见 [README.md](README.md)。

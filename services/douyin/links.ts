@@ -48,7 +48,7 @@ export function extractDouyinTarget(message: unknown = "") {
 
 function workFromUrl(url: URL): DouyinTarget | null {
   if (url.hostname === reflowHost || url.hostname === "v.douyin.com") return null
-  const match = url.pathname.match(/^\/(?:share\/)?(video|note|article)\/([1-9]\d{0,19})\/?$/u)
+  const match = url.pathname.match(/^\/(?:share\/)?(video|note|article|slides)\/([1-9]\d{0,19})\/?$/u)
   const keys = ["modal_id", "aweme_id", "item_id", "vid"]
   const queryIds = keys.flatMap(key => url.searchParams.getAll(key))
   const id = match?.[2] ?? (queryIds.length > 0 && queryIds.every(value => value === queryIds[0])

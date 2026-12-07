@@ -307,3 +307,15 @@ test("抖音通用只读HTTP总三次，POST、限频和取消保持单次派发
     archive, { signal: cancel.signal })).rejects.toThrow()
   expect(calls).toBe(1)
 })
+
+ test("slides share routes resolve directly and through short links without accepting unrelated hosts", async () => {
+  const url = "https://www.iesdouyin.com/share/slides/7716130093693078693/"
+  expect(extractDouyinTarget("5.87 乖宝宝才可以喝 # 珍珠奶茶 # 蕾米埃尔 " + url)).toBe(url)
+  expect(targetFromUrl(url)).toEqual({id:"7716130093693078693",type:"slides",url})
+  let calls=0
+  const result=await resolveDouyinShare("https://v.douyin.com/rsUPNMt78cU/",{async fetch(){calls++;return Response.redirect(url)}})
+  expect(result).toEqual({kind:"work",target:{id:"7716130093693078693",type:"slides",url}})
+  expect(calls).toBe(1)
+  expect(targetFromUrl("https://www.iesdouyin.com/share/slides/0/")).toBeNull()
+  expect(extractDouyinTarget("https://example.test/share/slides/7716130093693078693/")).toBe("")
+ })

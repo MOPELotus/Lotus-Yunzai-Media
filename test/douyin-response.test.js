@@ -143,3 +143,22 @@ test('article image URL lists keep compatible fallbacks after HEIC high-resoluti
   const work=normalizeDouyinWork({aweme_id:id,article_info:{article_content:{markdown:`![photo](${markdown})`},fe_data:{image_list:[{markdown_url:markdown,ai_high_image_url:heic,high_image_url:heic,origin_image_url:jpeg}]}}});
   expect(work.article.blocks.find(block=>block.type==='image').urls).toEqual([jpeg,markdown]);
 });
+
+test("clip slides retain their video while using their own cover when the picture is empty", () => {
+  const cover = {url_list: [image], width: 720, height: 1280}
+  for (const key of ['cover', 'origin_cover']) {
+    const work = normalizeDouyinWork({aweme_id:id, images:[{url_list:[], clip_type:4,
+      video:{play_addr_h264:{url_list:[clip]}, [key]:cover}}]})
+    expect(work.type).toBe('gallery')
+    expect(work.media[0]).toMatchObject({type:'video', urls:[image], width:720, height:1280})
+    expect(work.media[0].sources[0].urls).toEqual([clip])
+    expect(work.cover).toBe(image)
+  }
+  const own = image + '?own=1'
+  const work = normalizeDouyinWork({aweme_id:id, images:[{url_list:[own], width:100, height:200, clip_type:4,
+    video:{play_addr_h264:{url_list:[clip]}, cover}}]})
+  expect(work.media[0]).toMatchObject({urls:[own], width:100, height:200})
+  const onlyVideo = normalizeDouyinWork({aweme_id:id, images:[{clip_type:4, video:{play_addr_h264:{url_list:[clip]}}}]})
+  expect(onlyVideo.media[0].sources[0].urls).toEqual([clip])
+  expect(onlyVideo.media[0].urls).toEqual([])
+})

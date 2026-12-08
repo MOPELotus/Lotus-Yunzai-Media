@@ -307,7 +307,10 @@ export function normalizeDouyinWork(detail: AwemeDetail, { source = "web", expec
   const isArticle = detail.aweme_type === 163 || Boolean(articleInfo)
   const media = images.map((entry, index): MediaItem => {
     const image: WireImage = isObject(entry) ? entry : {}
-    const urls = mediaUrls(image)
+    const ownUrls = mediaUrls(image)
+    const cover = [image.video?.cover, image.video?.origin_cover].find(candidate => staticImageUrls(candidate).length)
+    const urls = ownUrls.length ? ownUrls : staticImageUrls(cover)
+    const dimensions = ownUrls.length ? image : isObject(cover) ? cover : image
     const motion = videoSources(image.video || {})
     const type = image.clip_type === 4 && motion.length ? "video" : motion.length || image.clip_type === 5 ? "live_photo" : "image"
     if (!urls.length && !motion.length) warnings.push($t("services.douyin.model.text_a8a80c974c", { "value1": index + 1 }))
@@ -315,7 +318,7 @@ export function normalizeDouyinWork(detail: AwemeDetail, { source = "web", expec
     const stickers = imageStickers(detail.interaction_stickers, image.interaction_stickers, index)
     const assetId = typeof image.uri === "string" && /^[a-zA-Z0-9_/.~-]{1,240}$/u.test(image.uri) ? image.uri : undefined
     return { index: index + 1, type, urls, sources: motion, ...(assetId ? { assetId } : {}),
-      width: positive(image.width), height: positive(image.height),
+      width: positive(dimensions.width), height: positive(dimensions.height),
       ...(stickers.length ? { stickers } : {}) }
   })
   const article = isArticle ? articleBlocks(articleInfo || {}, warnings) : undefined

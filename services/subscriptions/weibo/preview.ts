@@ -89,7 +89,7 @@ export function createWeiboPreview({ settings, signal, fetchPost = fetchPublicWe
         if (!post) return $t("services.subscriptions.weibo.preview.text_adc2d2cc57", { "link": input.link })
         const comments = options.weiboComments && post.id && post.activity?.comments !== "0"
           ? fetchComments(post.id, active).catch(() => []) : []
-        const messages = await render(renderer, post, options, { signal: active, inlineImageByteLimit: context.inlineImageByteLimit, preview: true })
+        const messages = await render(renderer, post, options, { signal: active, inlineImageByteLimit: context.inlineImageByteLimit, preview: true, mediaBytes: !!context.protocolMessage })
         if (active?.aborted) return
         const extra = await commentMessages(await comments, options.picture, context.inlineImageByteLimit ?? Infinity, active)
         if (active?.aborted) return

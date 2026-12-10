@@ -33,13 +33,15 @@ export interface ScopedMediaOptions {
   readonly signal: AbortSignal;
   readonly lockFile: AcquireRoleArchiveLock;
   readonly loadConfig?: typeof loadGlobalConfig;
+  readonly musicService?: MusicService;
+  readonly bilibiliService?: BilibiliService;
   readonly fetch?: typeof globalThis.fetch;
   readonly providers?: SubscriptionProviders;
   readonly renderSubscription?: typeof makeDynamicMessages;
   readonly getRedis?: GetSubscriptionRedis;
 }
 /** Private media business is created separately from global maintenance and shared account sessions. */
-export async function createScopedModule({ profileScope, signal: lifecycle, lockFile, loadConfig = loadGlobalConfig, fetch: request = globalThis.fetch, providers, renderSubscription, getRedis = () => (globalThis as { redis?: ReturnType<GetSubscriptionRedis> }).redis }: ScopedMediaOptions): Promise<CommandModule & {
+export async function createScopedModule({ profileScope, signal: lifecycle, lockFile, loadConfig = loadGlobalConfig, fetch: request = globalThis.fetch, providers, renderSubscription, musicService, bilibiliService, getRedis = () => (globalThis as { redis?: ReturnType<GetSubscriptionRedis> }).redis }: ScopedMediaOptions): Promise<CommandModule & {
   protocolTasks: Readonly<Record<string, ProtocolBusinessTaskHandler>>; dispose(): Promise<void>;
 }> {
   if (!isScopedBusinessIdentity(profileScope)) throw new DOMException("media-scope-invalid", "AbortError");
@@ -54,7 +56,7 @@ export async function createScopedModule({ profileScope, signal: lifecycle, lock
     await profileScope.verify(); signal.throwIfAborted(); return response;
   }, { preconnect: request.preconnect });
   const tuneweave = new TuneWeaveService({ config: config.tuneweave, fetch: transport });
-  const api = new MusicService({ tuneweave, config: config.music, fetch: transport,
+  const api = musicService ?? new MusicService({ tuneweave, config: config.music, fetch: transport,
     accountsFile: join(musicRoot, "accounts.yaml"), partnerAccountsFile: join(musicRoot, "partner.yaml"), tasksDir: join(musicRoot, "tasks") });
   const createTask = () => new NeteasePartnerTask({ tuneweave, accounts: api.partner,
     stateFile: join(musicRoot, "partner-state.json"), legacyStateFiles: [], logDir: logs });
@@ -69,7 +71,7 @@ export async function createScopedModule({ profileScope, signal: lifecycle, lock
   const owner = (context: MessageFallbackContext) => context.profileOwner === profileScope && mediaMaintenanceAuthorized(context);
   const biliCookies = subscriptionSession("bilibili", root, privateRedis), weiboCookies = subscriptionSession("weibo", root, privateRedis);
   const sources = providers ?? { bilibili: createBiliProvider({ fetch: transport, session: biliCookies }), weibo: createWeiboProvider({ fetch: transport, session: weiboCookies }) };
-  const createBiliService = () => new BilibiliService({ tuneweave, fetch: transport, tuneAccount: `lotus-bilibili-${profileScope.owner}`, accountFile: join(root, "bilibili", "account.yaml"), legacyAccountFiles: [], tasksDir: join(root, "bilibili", "tasks") });
+  const createBiliService = () => bilibiliService ?? new BilibiliService({ tuneweave, fetch: transport, tuneAccount: `lotus-bilibili-${profileScope.owner}`, accountFile: join(root, "bilibili", "account.yaml"), legacyAccountFiles: [], tasksDir: join(root, "bilibili", "tasks") });
   const biliLogin = createBilibiliLogin({ signal, profileScope, createService: createBiliService });
   const video = createBilibiliVideoCommands({ signal, profileScope, createService: createBiliService, fetch: transport, getRedis: privateRedis });
   const cookieLogin = biliSubscriptionLogin({ signal, directory: root, lockFile, getRedis: privateRedis, owner, fetch: transport });

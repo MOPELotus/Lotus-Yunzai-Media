@@ -16,6 +16,9 @@ type PageEngine = Awaited<ReturnType<typeof renderMediaNewsPages>>[number]["engi
 
 export interface DynamicRenderOptions {
   signal?: AbortSignal
+  /** Protocol gateways accept trusted downloaded bytes, never a URL as a media payload. */
+  mediaBytes?: boolean
+  fetchMedia?: typeof globalThis.fetch
   inlineImageByteLimit?: number
   preview?: boolean
   onRender?: (engine: PageEngine) => void
@@ -135,7 +138,7 @@ function textPublished(post: DynamicPost) {
   return (openedAt ? $t("services.subscriptions.render.text_05c425ef08") : $t("services.subscriptions.render.text_4f2525a7fc")) + $t("services.subscriptions.render.text_760f22f2c1", { "year": year, "month": month, "day": day, "hour": hour, "minute": minute, "second": second })
 }
 
-function textMessages(provider: RenderProvider, post: DynamicPost, settings: SubscriptionSettings): MessageReply[] {
+async function textMessages(provider: RenderProvider, post: DynamicPost, settings: SubscriptionSettings, options: DynamicRenderOptions): Promise<MessageReply[]> {
   const heading = `【${provider.label}${category(provider,post)}】${post.author}`
   const repost = post.type === "DYNAMIC_TYPE_FORWARD"
   const linkLabel = post.activity?.roomUrl ? $t("services.subscriptions.render.text_b752593234") : repost ? $t("services.subscriptions.render.text_a312aec30d") : $t("services.subscriptions.render.text_305378ddd2")
@@ -150,8 +153,16 @@ function textMessages(provider: RenderProvider, post: DynamicPost, settings: Sub
     }
   }
   const message = {type:"text" as const,text:elements.filter(Boolean).join("\n")}
-  const media = [...new Set([...mediaFor(provider,post,settings),...(post.forwarded?mediaFor(provider,post.forwarded,settings):[])])]
-    .slice(0,settings.pictureLimit).map(file=>({type:"image" as const,file}))
+  const urls = [...new Set([...mediaFor(provider,post,settings),...(post.forwarded?mediaFor(provider,post.forwarded,settings):[])])].slice(0,settings.pictureLimit)
+  const media: { type: "image"; file: string | Uint8Array }[] = []
+  let remaining = Math.min(options.inlineImageByteLimit ?? 16 * 1024 * 1024, 16 * 1024 * 1024)
+  for (const file of urls) {
+    if (!options.mediaBytes) { media.push({ type: "image", file }); continue }
+    options.signal?.throwIfAborted()
+    if (remaining <= 0) break
+    const bytes = await subscriptionImageBytes(provider, file, { ...options, inlineImageByteLimit: remaining })
+    if (bytes) { remaining -= bytes.byteLength; media.push({ type: "image", file: bytes }) }
+  }
   return media.length ? (settings.merge ? [[message,...media]] : [message,...media]) : [message]
 }
 
@@ -270,5 +281,20 @@ export async function makeDynamicMessages(provider: RenderProvider, post: Dynami
       if (options.signal?.aborted) throw error
     }
   }
-  return textMessages(provider,post,settings)
+  return textMessages(provider,post,settings,options)
+}
+
+
+/** Sources were extracted by the native platform parser; redirects and credentials are excluded. */
+async function subscriptionImageBytes(provider: RenderProvider, source: string, options: DynamicRenderOptions) {
+  const url = imageLink(provider, source); if (!url) return
+  const max = Math.min(8 * 1024 * 1024, options.inlineImageByteLimit ?? Infinity)
+  const signal = AbortSignal.any([AbortSignal.timeout(12_000), ...(options.signal ? [options.signal] : [])])
+  try {
+    const response = await readPublicResponse(options.fetchMedia ?? globalThis.fetch, url, { credentials: "omit", redirect: "error", signal })
+    if (!response.ok || !response.body || response.redirected || !/^image\/(?:png|jpeg|webp|gif|avif)(?:;|$)/iu.test(response.headers.get("content-type") ?? "") || Number(response.headers.get("content-length")) > max) { await response.body?.cancel(); return }
+    const chunks = []; let size = 0
+    for await (const chunk of response.body) { signal.throwIfAborted(); size += chunk.byteLength; if (size > max) return; chunks.push(chunk) }
+    return size ? Buffer.concat(chunks, size) : undefined
+  } catch { options.signal?.throwIfAborted(); return }
 }

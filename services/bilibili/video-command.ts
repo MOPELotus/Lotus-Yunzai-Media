@@ -538,7 +538,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
             const discussion = post.activity?.comments !== "0" ? await discussionFor(post.commentTarget, context) : undefined
             const preview = { target: resolved.href, discussion }
             const messages = await makeDynamicMessages(provider, post, options,
-              { signal: active, inlineImageByteLimit: context.inlineImageByteLimit, preview: true })
+              { signal: active, inlineImageByteLimit: context.inlineImageByteLimit, preview: true, mediaBytes: !!context.protocolMessage })
             for (const message of messages) await reply(context, message, undefined, previewReceipt(context, preview))
             if (discussion) await showDiscussion(context, preview, $t("services.bilibili.video-command.text_39028a915f"))
             return []

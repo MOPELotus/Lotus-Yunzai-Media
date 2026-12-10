@@ -75,7 +75,7 @@ export function createScopedSubscriptions({ scope, signal, lockFile, providers =
     for (const post of posts) {
       await guard(); active.throwIfAborted();
       const selected = !row.types.length || row.types.includes(post.type);
-      const messages = selected ? await render(provider, post, settingsFor({}, row.platform), { signal: active }) : [];
+      const messages = selected ? await render(provider, post, settingsFor({}, row.platform), { signal: active, mediaBytes: true }) : [];
       await guard(); active.throwIfAborted();
       // Journal before dispatch: an unknown transport receipt must not cause repeated automatic pushes.
       const reserved = await update(data => {

@@ -1,3 +1,4 @@
+import { mediaMessageKey, mediaBusinessConnection } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -82,9 +83,8 @@ export function createAcfunCommands({ signal: lifecycle, mediaRuntime }: Service
   })
 
   function reserve(context: MessageFallbackContext) {
-    if (context.message_id === undefined) return true
-    const peer = context.message_type === "group" ? context.group_id : context.user_id
-    const key = [context.adapter ?? "onebot", context.self_id, context.message_type, peer, context.message_id].join(":")
+    const key = mediaMessageKey(context)
+    if (!key) return !context.protocolMessage
     const now = Date.now()
     for (const [id, expires] of deliveries) {
       if (expires > now) break
@@ -127,7 +127,7 @@ export function createAcfunCommands({ signal: lifecycle, mediaRuntime }: Service
     } catch (error) {
       if (connection.aborted) return []
       if (error instanceof Error && "code" in error && error.code === mediaDeliveryUnknown) {
-        return []
+        return $t("services.acfun.command.text_d067c369b9")
       }
       return $t("services.acfun.command.text_e0c288703a") + acfunPage(target)
     } finally {
@@ -160,7 +160,7 @@ export function createAcfunCommands({ signal: lifecycle, mediaRuntime }: Service
   const fallback: MessageFallback = async (message, context) => {
     const request = action(message, context)
     if (!request) return
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     const active = connection ? AbortSignal.any([signal, connection]) : signal
     if (active.aborted) return []
     const cfg = await loadConfig()

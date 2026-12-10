@@ -1,3 +1,4 @@
+import { mediaSessionKey, type MediaBusinessContext } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -96,13 +97,7 @@ type QrStatus = { state: string; profile?: TuneWeaveQrProfile; caller_credential
 type ProbeResult = { format?: { duration?: string | number }; streams?: { codec_type?: string }[] }
 type DownloadRequest = { headers?: Record<string, string>; signal?: AbortSignal }
 
-export const musicSessionKey = (e: {
-  readonly adapter?: "milky"
-  readonly message_type: "group" | "private" | "terminal"
-  readonly self_id?: number | string
-  readonly group_id?: number | string
-  readonly user_id?: number | string
-}) => [e.adapter ?? "onebot", e.self_id, e.message_type, e.group_id, e.user_id].join(":")
+export const musicSessionKey = (e: MediaBusinessContext) => mediaSessionKey(e)
 export const musicLoginTimeout = (platform: string) => platform === "netease" ? 300000 : 180000
 export class MusicService {
   readonly tuneweave: NonNullable<MusicServiceOptions["tuneweave"]>

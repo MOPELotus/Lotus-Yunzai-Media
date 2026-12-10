@@ -1,3 +1,4 @@
+import { mediaSessionKey } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -104,7 +105,7 @@ export function createBiliPgcPlayback({
       return fail($t("services.bilibili.pgc-playback.text_eb00c68dbe"))
     }
     if (entry.duration > options.duration) return fail($t("services.bilibili.pgc-playback.text_b08ae5b323"))
-    const key = `${context.adapter ?? "onebot"}:${context.self_id}:${context.group_id ?? context.user_id}:${entry.id}`
+    const key = JSON.stringify([mediaSessionKey(context), entry.id])
     if (running.has(key)) return fail($t("services.bilibili.pgc-playback.text_03e12362ce"))
     running.add(key)
     let task: Awaited<ReturnType<typeof createMediaTask>> | undefined

@@ -1,3 +1,4 @@
+import { mediaBusinessConnection } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -113,7 +114,7 @@ export function createKuaishouCommands({ signal: lifecycle, mediaRuntime, fetch 
   const fallback: MessageFallback = async (message, context) => {
     const source = identify(message, context)
     if (!source) return
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     const active = connection ? AbortSignal.any([signal, connection]) : signal
     try {
       const cfg = await loadConfig()
@@ -134,7 +135,7 @@ export function createKuaishouCommands({ signal: lifecycle, mediaRuntime, fetch 
       const video = post.video
       if (!video || !new PermissionService({ permissions: cfg.permissions }).can(context, "kuaishou.download")) return head
       let started = false
-      return { type: "delivery", message: head, onDelivered: async () => {
+      return { type: context.protocolMessage ? "protocol-delivery" : "delivery", message: head, onDelivered: async () => {
         if (started || active.aborted) return
         started = true
         const pending = send(video, post.title, context, active)

@@ -1,3 +1,5 @@
+import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
+import { mediaSessionKey, mediaBusinessSignal, mediaBusinessConnection } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -105,7 +107,7 @@ function videoAction(message: string, context: MessageFallbackContext): VideoAct
   if (download) return { kind: "download", target: download[1]?.trim() || "" }
   const expand = expandCommentCommand.exec(message)
   if (expand) {
-    return context.message_type !== "terminal" && !context.isDelegated && context.reply_id !== undefined && context.lookupReply
+    return context.message_type !== "terminal" && !context.isDelegated && context.reply_id !== undefined && (context.lookupReply || protocolBusinessSession(context))
       ? { kind: "comments", index: Number(expand[1] ?? 1) } : undefined
   }
   const writing = writeCommentCommand.exec(message)
@@ -120,7 +122,7 @@ function videoAction(message: string, context: MessageFallbackContext): VideoAct
     : quotedImagesCommand.test(message) ? "images" : undefined
   if (quotedAction) {
     if (context.message_type !== "terminal" && !context.isDelegated && context.reply_id !== undefined &&
-        context.lookupReply) return { kind: "quote", action: quotedAction }
+        (context.lookupReply || protocolBusinessSession(context))) return { kind: "quote", action: quotedAction }
     return
   }
   if (context.message_type === "terminal" || isMediaCommandText(message)) return
@@ -129,10 +131,11 @@ function videoAction(message: string, context: MessageFallbackContext): VideoAct
 }
 
 function sessionKey(context: MessageFallbackContext) {
-  return [context.adapter ?? "onebot", context.self_id, context.message_type, context.group_id, context.user_id].join(":")
+  return mediaSessionKey(context)
 }
 
 function quoteScope(context: MessageFallbackContext) {
+  if (context.protocolMessage) return protocolBusinessSession(context)?.conversationKey
   const recipient = context.message_type === "group" ? context.group_id : context.user_id
   if (!context.self_id || !recipient || context.message_type === "terminal") return
   return [context.adapter ?? "onebot", context.self_id, context.message_type, recipient].join(":")
@@ -181,7 +184,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
   })
 
   function reply(context: MessageFallbackContext, ...args: Parameters<MessageFallbackContext["reply"]>) {
-    return signal?.aborted ? false : context.reply(...args)
+    return mediaBusinessSignal(context, signal).aborted ? false : context.reply(...args)
   }
 
   async function imageReply(context: MessageFallbackContext, image: Uint8Array | undefined, fallback: string,
@@ -193,15 +196,19 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
   function previewReceipt(context: MessageFallbackContext, preview: Preview) {
     const scope = quoteScope(context)
     if (!scope || (!preview.target && !preview.discussion)) return
-    return { onDelivered(messageId: number) {
-      if (signal?.aborted || !Number.isSafeInteger(messageId)) return
+    function store(messageId: string | number) {
+      if (mediaBusinessSignal(context, signal).aborted) return
       if (previews.size >= maxPreviewEntries) previews.delete(previews.keys().next().value!)
       previews.set(scope + ":" + messageId, { ...preview, expires: Date.now() + previewWindow })
-    } }
+    }
+    return context.protocolMessage ? { onProtocolDelivered(receipt: import("../../../../lib/messages.ts").ProtocolDeliveredReceipt) {
+      if (receipt.conversationKey === scope && receipt.id) store(receipt.id)
+    } } : { onDelivered(messageId: number) { if (Number.isSafeInteger(messageId)) store(messageId) } }
   }
 
   async function quotedTarget(context: MessageFallbackContext, cardOnly = false) {
     if (context.isDelegated || signal?.aborted || context.reply_id === undefined) return
+    if (context.protocolMessage && !cardOnly) return receivedPreview(context)?.target
     const source = await context.lookupReply?.().catch(() => undefined)
     const card = source?.message[0]
     if (!source || signal?.aborted) return
@@ -210,15 +217,15 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
     return receivedPreview(context, source.user_id)?.target
   }
 
-  function receivedPreview(context: MessageFallbackContext, author: number) {
+  function receivedPreview(context: MessageFallbackContext, author?: number) {
     const scope = quoteScope(context)
-    if (!scope || author !== context.self_id) return
+    if (!scope || (context.protocolMessage ? !protocolBusinessSession(context) : author !== context.self_id)) return
     const preview = previews.get(scope + ":" + context.reply_id)
     if (preview && preview.expires > Date.now()) return preview
   }
 
   function commentSignal(context: MessageFallbackContext) {
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     return connection && signal ? AbortSignal.any([connection, signal]) : connection ?? signal
   }
 
@@ -260,9 +267,9 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
     const options = await settings("bilibili")
     const active = commentSignal(context)
     if (!options.parseVideoLink || active?.aborted) return
-    const source = await context.lookupReply?.().catch(() => undefined)
-    if (!source || active?.aborted) return
-    const preview = receivedPreview(context, source.user_id)
+    const source = context.protocolMessage ? undefined : await context.lookupReply?.().catch(() => undefined)
+    if ((!source && !context.protocolMessage) || active?.aborted) return
+    const preview = receivedPreview(context, source?.user_id)
     if (!preview) return
     const discussion = preview.discussion
     if (!discussion?.rows.length) return $t("services.bilibili.video-command.text_c780ea699e")
@@ -281,7 +288,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
 
   async function writeComment(context: MessageFallbackContext, text: string) {
     const user = context.user_id
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     if (context.isDelegated || user === undefined || !connection || !context.isBotMaster(user)) return
     const active = signal ? AbortSignal.any([signal, connection]) : connection
     if (active.aborted || !(await settings("bilibili")).parseVideoLink) return
@@ -445,7 +452,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
   }
 
   const fallback: MessageFallback = async (message, context) => {
-    if (signal?.aborted) return
+    if (mediaBusinessSignal(context, signal).aborted) return
     const action = videoAction(message, context)
     if (!action) return
     if (action.kind === "comments") return expandComment(context, action.index)

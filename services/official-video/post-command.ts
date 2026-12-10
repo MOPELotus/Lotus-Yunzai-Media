@@ -1,3 +1,4 @@
+import { mediaMessageKey, mediaBusinessConnection } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -110,11 +111,9 @@ export function createMiyoushePostCommands({ signal: lifecycle, mediaRuntime, re
 
   function videoDelivery(video: URL, title: string, context: MessageFallbackContext) {
     if (!context.forward || !context.deliverMedia) return
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     const active = connection ? AbortSignal.any([signal, connection]) : signal
-    const peer = context.message_type === "group" ? context.group_id : context.user_id
-    const key = context.message_id === undefined ? undefined :
-      [context.adapter ?? "onebot", context.self_id, context.message_type, peer, context.message_id].join(":")
+    const key = mediaMessageKey(context)
     let attempted = false
     return async () => {
       if (attempted || active.aborted) return
@@ -149,7 +148,7 @@ export function createMiyoushePostCommands({ signal: lifecycle, mediaRuntime, re
     } catch (error) {
       if (!active.aborted) {
         const unknown = error instanceof Error && "code" in error && error.code === mediaDeliveryUnknown
-        try { if (!unknown) await context.reply($t("services.official-video.post-command.text_419dfd1d18")) }
+        try { await context.reply(unknown ? $t("services.official-video.post-command.text_a70a783e34") : $t("services.official-video.post-command.text_419dfd1d18")) }
         catch { /* The original connection may have closed after delivery. */ }
       }
     } finally {

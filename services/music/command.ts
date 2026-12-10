@@ -1,3 +1,6 @@
+import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
+import { mediaBusinessSignal, mediaBusinessConnection } from "../media/context.ts";
+import { replyConfirmationOptions } from "../../../../lib/reply-confirmation.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -156,7 +159,7 @@ function apiOrigin(address: unknown) {
 function reissueTarget(message: string, context: Context) {
   const valid = (id?: number) => typeof id === "number" && Number.isSafeInteger(id) && id > 0
   if (context.isDelegated || (context.message_type !== "group" && context.message_type !== "private") ||
-      !valid(context.self_id) || !valid(context.user_id) || (context.message_type === "group" && !valid(context.group_id))) return
+      (context.protocolMessage ? !protocolBusinessSession(context) : !valid(context.self_id) || !valid(context.user_id) || (context.message_type === "group" && !valid(context.group_id)))) return
   const match = reissueCommand.exec(message)
   if (match?.[1]) return { mode: match[1], index: match[2] ? Number(match[2]) - 1 : undefined }
 }
@@ -304,7 +307,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   }
 
   function reply(context: Context, ...args: Parameters<Context["reply"]>) {
-    return moduleSignal.aborted ? false : context.reply(...args)
+    return mediaBusinessSignal(context, moduleSignal).aborted ? false : context.reply(...args)
   }
 
   async function imageReply(context: Context, image: Uint8Array | undefined, fallback: string, options?: ReplyOptions, active = moduleSignal) {
@@ -383,7 +386,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   }
 
   function playbackSignal(context: Context, selection?: ReissueSelection) {
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     return AbortSignal.any([moduleSignal, ...(connection ? [connection] : []), ...(selection ? [selection.controller.signal] : [])])
   }
 
@@ -422,7 +425,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   }
 
   async function handleMusicShare(context: Context, target: NonNullable<ReturnType<typeof parseMusicShare>>, play: boolean) {
-    const sessionSignal = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const sessionSignal = mediaBusinessConnection(context)
     const active = sessionSignal ? AbortSignal.any([moduleSignal, sessionSignal]) : moduleSignal
     try {
       active.throwIfAborted()
@@ -514,7 +517,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
     if (!selected) return
     if (selected.busy) return $t("services.music.command.text_b0d3ab706d")
     const { source, controller } = selected
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     const active = AbortSignal.any([moduleSignal, controller.signal, ...(connection ? [connection] : [])])
     selected.busy = true
     try {
@@ -554,7 +557,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
 
   async function showResults(context: Context, key: string, session: SearchSession) {
     session.loading = true
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     const active = AbortSignal.any([moduleSignal, session.controller.signal, ...(connection ? [connection] : [])])
     try {
       active.throwIfAborted()
@@ -621,7 +624,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
       const choiceHint = session.multiple ? $t("services.music.command.text_17862e0d1b")
         : session.podcast ? $t("services.music.command.text_883fba2f6f")
         : session.platform === "bilibili" ? $t("services.music.command.text_3c49d447a3") :
-        $t("services.music.command.text_ed10e665fa") + (search ? searchNotes[search.accountStatus] : "")
+        $t("services.music.command.text_ed10e665fa") + (search ? searchNotes[search.accountStatus] ?? "" : "")
       const message = results.length ? choiceHint : session.multiple && previous.length
         ? session.exhausted ? $t("services.music.command.text_f770e3d8b7") : $t("services.music.command.text_f2ad3dc33a")
         : $t("services.music.command.text_1e262ef361")
@@ -751,7 +754,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
       active.throwIfAborted()
       if (!image) throw new Error($t("services.music.command.text_268dd48bf3"))
       let delivered = false
-      await reply(context, { type: "image", file: image }, false, { onDelivered: () => { delivered = true } })
+      await reply(context, { type: "image", file: image }, false, replyConfirmationOptions(context, () => { delivered = true }))
       if (!delivered) throw new Error($t("services.music.command.text_53be47adc3"))
       active.throwIfAborted()
       session.expires = Date.now() + timeoutMs
@@ -823,7 +826,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
           session.loading = true
           refreshMenuExpiry(key, session)
           const selection = remember(key, { track }, session.timeoutMs)
-          const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+          const connection = mediaBusinessConnection(context)
           const active = AbortSignal.any([moduleSignal, selection.controller.signal, ...(connection ? [connection] : [])])
           try {
             const { api } = await openMusic()
@@ -893,7 +896,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   }
 
   const fallback: MessageFallback = async (message, context) => {
-    if (moduleSignal.aborted) return
+    if (mediaBusinessSignal(context, moduleSignal).aborted) return
     if (cloud.matches(message)) return cloud.handle(message, context)
     const key = musicSessionKey(context)
     const personal = personalAction(message)

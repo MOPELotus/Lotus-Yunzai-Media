@@ -1,3 +1,4 @@
+import { mediaMessageKey, mediaBusinessConnection } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -26,7 +27,7 @@ const maxGalleryBytes = 16 * 1024 * 1024
 function identify(message: string, context: MessageFallbackContext) {
   if (context.isDelegated || (context.message_type !== "group" && context.message_type !== "private")) return
   const play = /^#播放\s+(\S+)\s*$/u.exec(message)
-  const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+  const connection = mediaBusinessConnection(context)
   if (play?.[1]) {
     const target = parsePublicShare(play[1])
     if (target) return { target, play: true, connection }
@@ -61,9 +62,9 @@ export function createPublicShareCommands({ signal: lifecycle, mediaRuntime, fet
   })
 
   function playbackClaim(context: MessageFallbackContext, source: PublicShare) {
-    if (context.message_id === undefined) return false
-    const key = JSON.stringify([context.adapter, context.self_id, context.message_type, context.group_id ?? context.user_id,
-      context.message_id, source.site, source.id])
+    const message = mediaMessageKey(context)
+    if (!message) return false
+    const key = JSON.stringify([message, source.site, source.id])
     const now = Date.now()
     for (const [old, expires] of played) {
       if (expires > now) break

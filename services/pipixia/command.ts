@@ -1,3 +1,4 @@
+import { mediaBusinessConnection } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -146,7 +147,7 @@ export function createPipixiaCommands({ signal: lifecycle, mediaRuntime, fetch =
   const fallback: MessageFallback = async (message, context) => {
     const target = identify(message, context)
     if (!target) return
-    const connection = context.message_type === "group" ? context.groupActivitySignal : context.privateCredentialSignal
+    const connection = mediaBusinessConnection(context)
     const active = connection ? AbortSignal.any([signal, connection]) : signal
     try {
       const cfg = await loadConfig()
@@ -165,7 +166,7 @@ export function createPipixiaCommands({ signal: lifecycle, mediaRuntime, fetch =
       if (!canDownload && !post.comments.length) return head
       let started = false
       return {
-        type: "delivery",
+        type: context.protocolMessage ? "protocol-delivery" : "delivery",
         message: head,
         onDelivered: async () => {
           if (started || active.aborted) return

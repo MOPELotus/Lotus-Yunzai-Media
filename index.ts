@@ -132,3 +132,5 @@ export async function createModule(services: MediaServices): Promise<MediaComman
     },
   }
 }
+
+export { createScopedModule } from "./scoped-module.ts"

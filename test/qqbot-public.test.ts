@@ -65,6 +65,8 @@ test("QQBot acknowledged Bilibili previews support quoted comments without numer
   try {
     expect(await api.fallback("https://t.bilibili.com/12234455", event)).toEqual([]);
     expect(messages.length).toBeGreaterThan(0);
+    const peer = createBilibiliVideoCommands({ settings: async () => settingsFor({ parseVideoLink: true }), fetch: async () => { throw Error("out-of-range quote requires no network"); } });
+    try { expect(String(await peer.fallback("展开9999", context(incoming("different-person"), { reply_id: "opaque-receipt" })))).toContain("评论序号超出范围"); } finally { await peer.dispose(); }
     const before = messages.length;
     expect(await api.fallback("展开", context(incoming("opaque-person", "foreign-group"), { reply_id: "opaque-receipt" }))).toBeUndefined();
     expect(messages.length).toBe(before);

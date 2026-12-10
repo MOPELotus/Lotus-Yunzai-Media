@@ -1,3 +1,4 @@
+import { isMusicOwner, type MusicOwner } from "./owner.ts";
 import fs from "node:fs/promises"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
@@ -10,7 +11,7 @@ export interface MusicAccount {
   uid?: string | number
   nickname?: string
   credential?: string
-  owner?: number
+  owner?: MusicOwner
 }
 
 export type MusicAccounts = Partial<Record<string, MusicAccount>>

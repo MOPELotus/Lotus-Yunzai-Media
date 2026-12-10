@@ -1,3 +1,4 @@
+import { isMusicOwner, type MusicOwner } from "./owner.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -13,8 +14,8 @@ export type RefreshPlatform = typeof refreshPlatforms[number]
 export function canRefreshPublicMusic(platform: string): platform is RefreshPlatform {
   return refreshPlatforms.some(candidate => candidate === platform)
 }
-interface StoredBinding { platform: RefreshPlatform; alias: string; uid: string; owner?: number; saved: MusicAccount }
-interface Binding extends StoredBinding { owner: number }
+interface StoredBinding { platform: RefreshPlatform; alias: string; uid: string; owner?: MusicOwner; saved: MusicAccount }
+interface Binding extends StoredBinding { owner: MusicOwner }
 interface RefreshResult extends TuneWeaveQrProfile {
   caller_credential?: { value?: string; platform?: string }
   extensions?: { refreshed?: boolean }
@@ -64,7 +65,7 @@ export async function openPublicQqStream(api: MusicService, track: MusicTrack, s
   return checkStream(track, await api.tuneweave.request<MusicStream>(streamRoute(track, api), { signal, redirect: "error" }))
 }
 
-async function binding(api: MusicService, platform: RefreshPlatform, owner: number, signal: AbortSignal): Promise<Binding> {
+async function binding(api: MusicService, platform: RefreshPlatform, owner: MusicOwner, signal: AbortSignal): Promise<Binding> {
   signal.throwIfAborted()
   const accounts = await readMusicAccounts(api.accountsFile).catch(() => { throw new Error($t("services.music.personal.text_692889de95")) })
   const saved = accounts[platform]
@@ -123,7 +124,7 @@ export async function refreshPublicMusicAccount(api: MusicService, platform: Ref
   return refreshMusicBinding(api, { platform, alias, uid, saved }, signal, mode)
 }
 
-export async function refreshOwnMusicAccount(api: MusicService, platform: RefreshPlatform, owner: number, signal: AbortSignal,
+export async function refreshOwnMusicAccount(api: MusicService, platform: RefreshPlatform, owner: MusicOwner, signal: AbortSignal,
   selection?: { alias: string; uid: string; credential?: string }) {
   const current = await binding(api, platform, owner, signal)
   if (selection && (current.alias !== selection.alias || current.uid !== selection.uid ||
@@ -171,7 +172,7 @@ async function renew(api: MusicService, expected: StoredBinding, signal: AbortSi
   return data
 }
 
-export async function ownMusicStatus(api: MusicService, platform: PrivatePlatform, owner: number, signal: AbortSignal) {
+export async function ownMusicStatus(api: MusicService, platform: PrivatePlatform, owner: MusicOwner, signal: AbortSignal) {
   return verify(api, await binding(api, platform, owner, signal), signal)
 }
 
@@ -192,7 +193,7 @@ async function withQqRenewal<T>(api: MusicService, expected: Binding, signal: Ab
   }
 }
 
-export async function readQqCollection(api: MusicService, kind: MusicCollection, owner: number, page: number, signal: AbortSignal) {
+export async function readQqCollection(api: MusicService, kind: MusicCollection, owner: MusicOwner, page: number, signal: AbortSignal) {
   const expected = await binding(api, "qq", owner, signal)
   const limit = kind === "radio" ? 5 : kind === "daily" || page === 0 ? 30 : 10
   const offset = kind === "favorites" ? Math.max(0, page - 1) * limit : 0

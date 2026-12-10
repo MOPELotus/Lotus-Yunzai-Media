@@ -1,3 +1,5 @@
+import { protocolBusinessSession } from "../../../../../lib/protocol-business-session.ts";
+import { replyConfirmationOptions } from "../../../../../lib/reply-confirmation.ts";
 import { createTranslator as createTextTranslator } from "../../../../../packages/i18n/index.ts";
 import messageCatalog from "../../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -97,7 +99,7 @@ export function weiboSubscriptionLogin({ getRedis, session, owner, signal, fetch
     const removing = remove.test(input)
     if (!showing && !removing) return
     if (context.isDelegated || !owner(context)) return $t("services.subscriptions.weibo.login.text_d9c6e45055")
-    const privateSignal = context.privateCredentialSignal
+    const privateSignal = protocolBusinessSession(context)?.signal ?? context.privateCredentialSignal
     if (context.message_type !== "private" || !privateSignal) return $t("services.subscriptions.weibo.login.text_085e77f43d")
     const active = signal ? AbortSignal.any([signal, privateSignal]) : privateSignal
     const redis = getRedis()

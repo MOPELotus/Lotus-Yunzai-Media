@@ -1,3 +1,4 @@
+import { isMusicOwner, type MusicOwner } from "./owner.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -10,7 +11,7 @@ const trackReference = /^netease:[1-9]\d{0,21}$/u
 const pageSize = 100
 const refreshInterval = 5 * 60_000
 
-interface Binding { readonly owner: number; readonly alias: string; readonly uid: string; readonly key: string }
+interface Binding { readonly owner: MusicOwner; readonly alias: string; readonly uid: string; readonly key: string }
 interface CloudTrack { readonly ref: string; readonly track: MusicTrack; readonly filename?: string; readonly matched_track_ref?: string }
 interface Snapshot { readonly tracks: readonly CloudTrack[]; readonly used?: number; readonly capacity?: number; readonly loadedAt: number }
 interface Cache { snapshot?: Snapshot; reading?: Promise<Snapshot> }
@@ -54,7 +55,7 @@ export class NeteaseCloudLibrary {
   private readonly accounts = new Map<string, Cache>()
   constructor(readonly now = Date.now) {}
 
-  private async binding(api: MusicService, owner: number, signal: AbortSignal): Promise<Binding> {
+  private async binding(api: MusicService, owner: MusicOwner, signal: AbortSignal): Promise<Binding> {
     const account = await findOwnedNeteaseAccount(api, owner, signal)
     if (!account) throw new Error($t("services.music.cloud-service.text_973b2d21e5"))
     return { ...account, key: JSON.stringify([api.tuneweave.config.api_url, owner, account.alias, account.uid]) }
@@ -71,7 +72,7 @@ export class NeteaseCloudLibrary {
     return result
   }
 
-  async verify(api: MusicService, owner: number, signal: AbortSignal) {
+  async verify(api: MusicService, owner: MusicOwner, signal: AbortSignal) {
     const binding = await this.binding(api, owner, signal)
     await verifyOrRenewNeteaseAccount(api, binding, signal).catch(error => {
       if (error?.code === "authentication_required") throw new Error($t("services.music.cloud-service.text_176754bafe"))

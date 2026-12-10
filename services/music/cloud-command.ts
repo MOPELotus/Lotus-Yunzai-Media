@@ -1,3 +1,5 @@
+import { isMusicOwner } from "./owner.ts";
+import { isScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -82,8 +84,8 @@ export function createCloudCommands({ signal, ownerSignal, open, sendVoice, acco
 
   function privateScope(context: Context) {
     const friend = ownerSignal(context)
-    const owner = context.user_id
-    if (friend && !friend.aborted && typeof owner === "number" && Number.isSafeInteger(owner) && owner > 0) {
+    const owner = context.profileOwner !== undefined && isScopedBusinessIdentity(context.profileOwner) && context.profileOwner.current() ? context.profileOwner.owner as import("./owner.ts").MusicOwner : context.user_id
+    if (friend && !friend.aborted && isMusicOwner(owner)) {
       return { owner, active: AbortSignal.any([signal, friend]) }
     }
   }

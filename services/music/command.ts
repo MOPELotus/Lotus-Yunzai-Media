@@ -1,5 +1,7 @@
+import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
+import type { MusicOwner } from "./owner.ts";
 import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
-import { mediaBusinessSignal, mediaBusinessConnection } from "../media/context.ts";
+import { mediaBusinessSignal, mediaBusinessConnection, mediaMaintenanceAuthorized } from "../media/context.ts";
 import { replyConfirmationOptions } from "../../../../lib/reply-confirmation.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
@@ -107,6 +109,9 @@ function legacyMusicRequest(message: string, context: Context) {
     platform: provider ? aliases[provider] : undefined }
 }
 interface Services {
+  readonly profileScope?: ScopedBusinessIdentity
+  readonly privatePartner?: { readonly createTask: () => NeteasePartnerTask; readonly readLog: typeof readPartnerLog; readonly enable: (context: Context, signal: AbortSignal) => Promise<void> }
+
   readonly signal?: AbortSignal
   readonly mediaRuntime?: { whenReady(start: () => void): () => void }
   readonly openMusic?: typeof defaultOpenMusic
@@ -128,15 +133,15 @@ function configFields(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 function ownerPermission(context: Context, config: { readonly permissions?: unknown }) {
-  if (context.canManagePackages !== true || context.isDelegated) return false
+  if (!mediaMaintenanceAuthorized(context)) return false
   const { scopes, ...permissions } = configFields(config.permissions)
   return new PermissionService({ permissions: { ...permissions, scopes: {
     "netease.partner": { policy: "master_only" }, ...configFields(scopes),
   } } }).can({ ...context, isMaster: true }, "netease.partner")
 }
 
-function credentialScope(context: Context): AbortSignal | undefined {
-  return context.message_type === "private" && context.canManagePackages && !context.isDelegated
+function legacyCredentialScope(context: Context): AbortSignal | undefined {
+  return context.profileOwner === undefined && context.message_type === "private" && context.canManagePackages && !context.isDelegated
     ? context.privateCredentialSignal : undefined
 }
 
@@ -192,7 +197,17 @@ async function renderPartnerReport(title: string, report: PartnerReport, userId?
 }
 
 export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultOpenMusic, fetchMusicShare,
-  renderMusicShare = renderStatusCard, fetchMusicCover, renderMusicMenu = renderMusicList }: Services) {
+  renderMusicShare = renderStatusCard, fetchMusicCover, renderMusicMenu = renderMusicList, profileScope, privatePartner }: Services) {
+  function credentialScope(context: Context): AbortSignal | undefined {
+    if (!context.protocolMessage) return legacyCredentialScope(context);
+    return profileScope && isScopedBusinessIdentity(profileScope) && profileScope.current() &&
+      context.profileOwner === profileScope && !!protocolBusinessSession(context) && profileScope.allows("host-maintenance") &&
+      context.message_type === "private" && !context.isDelegated ? profileScope.signal : undefined;
+  }
+  function musicOwner(context: Context): MusicOwner | undefined {
+    if (!context.protocolMessage) return context.user_id;
+    return profileScope && context.profileOwner === profileScope && profileScope.current() ? profileScope.owner as MusicOwner : undefined;
+  }
   const sessions = new Map<string, Session>()
   const pendingSearches = new Map<string, { readonly multiple: boolean }>()
   const selections = new Map<string, ReissueSelection>()
@@ -298,7 +313,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
       active.throwIfAborted()
       await before?.()
       active.throwIfAborted()
-      const task = new NeteasePartnerTask({ tuneweaveConfig: config.tuneweave })
+      const task = privatePartner?.createTask() ?? new NeteasePartnerTask({ tuneweaveConfig: config.tuneweave })
       job.promise = task.execute(config.netease_partner as PartnerConfig, trigger, { signal: active, once })
       return await job.promise
     } finally {
@@ -562,8 +577,8 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
     try {
       active.throwIfAborted()
       if (session.collection) {
-        if (credentialScope(context) && context.user_id !== undefined) {
-          await showCollection(context, key, session, session.collection, context.user_id, active)
+        if (credentialScope(context) && musicOwner(context) !== undefined) {
+          await showCollection(context, key, session, session.collection, musicOwner(context)!, active)
         }
         return
       }
@@ -655,7 +670,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
     }
   }
 
-  async function showCollection(context: Context, key: string, session: SearchSession, collection: MusicCollection, owner: number, active: AbortSignal) {
+  async function showCollection(context: Context, key: string, session: SearchSession, collection: MusicCollection, owner: MusicOwner, active: AbortSignal) {
     const result = await readQqCollection(session.api, collection, owner, session.page, active)
     if (sessions.get(key) !== session || active.aborted) return
     session.tracks = result.tracks
@@ -676,8 +691,8 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   async function handlePersonal(selection: NonNullable<ReturnType<typeof personalAction>>, context: Context, key: string) {
     if (context.isDelegated || context.message_type === "terminal") return
     const friend = credentialScope(context)
-    if (selection.kind !== "recommend" && (!friend || context.user_id === undefined)) return $t("services.music.command.text_f74360072d")
-    const connection = selection.kind === "recommend" ? context.groupActivitySignal ?? context.privateCredentialSignal : friend
+    if (selection.kind !== "recommend" && (!friend || musicOwner(context) === undefined)) return $t("services.music.command.text_f74360072d")
+    const connection = selection.kind === "recommend" ? mediaBusinessConnection(context) : friend
     const active = connection ? AbortSignal.any([moduleSignal, connection]) : moduleSignal
     try {
       const { api, timeoutMs } = await openMusic()
@@ -693,11 +708,11 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
         await playMedia(context, api, track, stream, active)
       } else if (selection.kind === "status") {
         const platforms = ["qq", "netease"] as const
-        const statuses = await Promise.allSettled(platforms.map(platform => ownMusicStatus(api, platform, context.user_id!, active)))
+        const statuses = await Promise.allSettled(platforms.map(platform => ownMusicStatus(api, platform, musicOwner(context)!, active)))
         if (!active.aborted) return statuses.map((result, index) => `${musicNames[platforms[index]!]}：${result.status === "fulfilled" ? $t("services.music.command.text_6bab4dc3e5") : $t("services.music.command.text_ce48937714")}`).join("\n")
       } else if (selection.kind === "refresh") {
         if (activeLogins.has(selection.platform) || selection.platform === "netease" && (partnerJob || cloud.isUploading())) return $t("services.music.command.text_c32916b6f2")
-        const status = await refreshOwnMusicAccount(api, selection.platform, context.user_id!, active)
+        const status = await refreshOwnMusicAccount(api, selection.platform, musicOwner(context)!, active)
         if (!active.aborted) return `${musicNames[selection.platform]}${status.extensions?.refreshed === false ? $t("services.music.command.text_a1c57f432a") : $t("services.music.command.text_b1bccd22bb")}`
       } else {
         const session: SearchSession = { stage: "search", api, controller: new AbortController(), platform: "qq", keyword: "", timeoutMs, podcast: false,
@@ -713,7 +728,8 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   async function partnerLoginDone(context: Context, active: AbortSignal, reused: boolean) {
     let done = reused ? $t("services.music.command.text_cbee02e3b0") : $t("services.music.command.text_e88cca0fe5")
     try {
-      await enablePartnerAfterLogin(root, active, config => ownerPermission(context, config))
+      if (privatePartner) await privatePartner.enable(context, active)
+      else await enablePartnerAfterLogin(root, active, config => ownerPermission(context, config))
     } catch {
       if (active.aborted) return
       done = $t("services.music.command.text_51c6947c34")
@@ -736,7 +752,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
     const active = AbortSignal.any([friend, moduleSignal, controller.signal])
     try {
       active.throwIfAborted()
-      if (!scanOptions.force && context.user_id !== undefined && await api.reuseMusicLogin(platform, context.user_id, active, !session.partner)) {
+      if (!scanOptions.force && musicOwner(context) !== undefined && await api.reuseMusicLogin(platform, musicOwner(context)!, active, !session.partner)) {
         active.throwIfAborted()
         if (session.partner) await partnerLoginDone(context, active, true)
         else await reply(context, platform === "netease" ? $t("services.music.command.text_dcee797dc5")
@@ -744,7 +760,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
         return
       }
       if (session.partner) await api.tuneweave.requireReady("netease", active)
-      const login = await api.createLogin(platform, context.user_id, type, { signal: active })
+      const login = await api.createLogin(platform, musicOwner(context), type, { signal: active })
       active.throwIfAborted()
       const image = await renderTemplate("qr-login", { title: musicNames[platform] + $t("services.music.command.text_1e2df9c307"),
         subtitle: session.partner ? $t("services.music.command.text_54d3c7f785") : $t("services.music.command.text_d152e65e04"), badge: "SCAN",
@@ -1009,7 +1025,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
       if (!credentialScope(context) || !owner) return $t("services.music.command.text_b741c7c99f")
       const old = sessions.get(key)
       if (old) drop(key, old)
-      const api = new MusicService({ tuneweaveConfig: config.tuneweave })
+      const api = profileScope ? (await openMusic()).api : new MusicService({ tuneweaveConfig: config.tuneweave })
       const partner = config.netease_partner as PartnerConfig
       try {
         await scan(context, key, { api, platform: "netease", partner: true,
@@ -1021,7 +1037,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
     if (selected === "partnerLog") {
       if (!credentialScope(context) || !owner) return $t("services.music.command.text_294976374e")
       let report
-      try { report = await readPartnerLog() }
+      try { report = await (privatePartner?.readLog ?? readPartnerLog)() }
       catch { return $t("services.music.command.text_6ecadbcfa6") }
       if (report) return { type: "forward", nodes: partnerLogNodes(report) }
       const image = await renderStatusCard({ title: $t("services.music.command.text_6163e6ecdd"), subtitle: $t("services.music.command.text_0dff362ab0"), badge: $t("services.music.command.text_2f8267a89a"),

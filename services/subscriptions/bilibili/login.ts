@@ -1,3 +1,5 @@
+import { protocolBusinessSession } from "../../../../../lib/protocol-business-session.ts";
+import { replyConfirmationOptions } from "../../../../../lib/reply-confirmation.ts";
 import { createTranslator as createTextTranslator } from "../../../../../packages/i18n/index.ts";
 import messageCatalog from "../../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -207,7 +209,7 @@ export function biliSubscriptionLogin({ getRedis, owner, signal, directory, lock
       { type: "text", text: $t("services.subscriptions.bilibili.login.text_2c77289415") },
       { type: "image", file: png },
     ] : $t("services.subscriptions.bilibili.login.text_178a17312a") + link.href,
-    false, { onDelivered: () => { delivered = true } })
+    false, replyConfirmationOptions(context, () => { delivered = true }))
     if (!delivered) return $t("services.subscriptions.bilibili.login.text_22a38f0a99")
     const pollSignal = AbortSignal.any([active, AbortSignal.timeout(maxWait)])
     const url = new URL(qrBase + "poll")
@@ -267,7 +269,7 @@ export function biliSubscriptionLogin({ getRedis, owner, signal, directory, lock
     const switchSharing = setShared && sharing.exec(input)
     if (!starting && !showing && !stopping && !binding && !clearing && !source && !switchSharing) return
     if (context.isDelegated || !owner(context)) return $t("services.subscriptions.bilibili.login.text_18c0917265")
-    const privateSignal = context.privateCredentialSignal
+    const privateSignal = protocolBusinessSession(context)?.signal ?? context.privateCredentialSignal
     if (context.message_type !== "private" || !privateSignal) return $t("services.subscriptions.bilibili.login.text_ea466599c5")
     const active = signal ? AbortSignal.any([signal, privateSignal]) : privateSignal
     const redis = getRedis()

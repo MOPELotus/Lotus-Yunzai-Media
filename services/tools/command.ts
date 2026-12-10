@@ -1,3 +1,4 @@
+import { mediaMaintenanceAuthorized } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -40,7 +41,7 @@ type Preparation = Omit<typeof mediaPreparation, "prepareCaptcha"> & {
 export function createMediaEnvironment({ signal }: { readonly signal?: AbortSignal }, preparation: Preparation = mediaPreparation) {
   const fallback: MessageFallback = async (message, context) => {
     if (!matches(message) || signal?.aborted) return
-    if (context.isDelegated || context.canManagePackages !== true) {
+    if (!mediaMaintenanceAuthorized(context)) {
       return $t("services.tools.command.text_543869fe6f")
     }
     const config = await preparation.loadConfig()

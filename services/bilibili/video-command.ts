@@ -1,5 +1,6 @@
+import type { ScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
 import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
-import { mediaSessionKey, mediaBusinessSignal, mediaBusinessConnection } from "../media/context.ts";
+import { mediaSessionKey, mediaBusinessSignal, mediaBusinessConnection, mediaMaintenanceAuthorized } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -79,7 +80,14 @@ interface Preview {
   readonly discussion?: Discussion
 }
 
+// Public previews already delivered to a protocol conversation may be quoted by another participant.
+// Store no cookies or account data; opaque provider IDs remain bound to their actual conversation.
+const protocolPreviews = new Map<string, Preview & { expires: number }>();
+
 interface Services {
+  readonly profileScope?: ScopedBusinessIdentity
+  readonly createService?: () => BilibiliService
+
   readonly signal?: AbortSignal
   readonly mediaRuntime?: { whenReady(start: () => void): () => void }
   readonly fetch?: BilibiliService["fetch"]
@@ -112,7 +120,7 @@ function videoAction(message: string, context: MessageFallbackContext): VideoAct
   }
   const writing = writeCommentCommand.exec(message)
   if (writing) {
-    return context.message_type !== "terminal" && context.reply_id !== undefined && context.lookupReply
+    return context.message_type !== "terminal" && context.reply_id !== undefined && (context.lookupReply || protocolBusinessSession(context))
       ? { kind: "write-comment", text: writing[1]!.trim() } : undefined
   }
   const quotedAction = quotedLinkCommand.test(message) ? "preview"
@@ -167,12 +175,12 @@ async function readOriginal(url: string, byteLimit: number, signal: AbortSignal,
 }
 
 export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, settings = subscriptionSettings.settings,
-  renderComments = renderStatusCard, resolvedPgc,
+  renderComments = renderStatusCard, resolvedPgc, profileScope, createService,
   getRedis = () => (globalThis as { redis?: ReturnType<GetSubscriptionRedis> }).redis }: Services) {
   const sessions = new Map<string, SearchSession>()
   const previews = new Map<string, Preview & { expires: number }>()
   const comments = createBiliComments(fetch)
-  const postComment = createBiliCommentWriter(fetch, getRedis)
+  const postComment = createBiliCommentWriter(fetch, getRedis, profileScope)
   const request = fetch ?? globalThis.fetch
   const running = new Set<string>()
   let recovery: Promise<unknown> | undefined
@@ -198,8 +206,9 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
     if (!scope || (!preview.target && !preview.discussion)) return
     function store(messageId: string | number) {
       if (mediaBusinessSignal(context, signal).aborted) return
-      if (previews.size >= maxPreviewEntries) previews.delete(previews.keys().next().value!)
-      previews.set(scope + ":" + messageId, { ...preview, expires: Date.now() + previewWindow })
+      const entries = context.protocolMessage ? protocolPreviews : previews
+      if (entries.size >= maxPreviewEntries) entries.delete(entries.keys().next().value!)
+      entries.set(scope + ":" + messageId, { ...preview, expires: Date.now() + previewWindow })
     }
     return context.protocolMessage ? { onProtocolDelivered(receipt: import("../../../../lib/messages.ts").ProtocolDeliveredReceipt) {
       if (receipt.conversationKey === scope && receipt.id) store(receipt.id)
@@ -220,7 +229,8 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
   function receivedPreview(context: MessageFallbackContext, author?: number) {
     const scope = quoteScope(context)
     if (!scope || (context.protocolMessage ? !protocolBusinessSession(context) : author !== context.self_id)) return
-    const preview = previews.get(scope + ":" + context.reply_id)
+    const entries = context.protocolMessage ? protocolPreviews : previews
+    const preview = entries.get(scope + ":" + context.reply_id)
     if (preview && preview.expires > Date.now()) return preview
   }
 
@@ -289,7 +299,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
   async function writeComment(context: MessageFallbackContext, text: string) {
     const user = context.user_id
     const connection = mediaBusinessConnection(context)
-    if (context.isDelegated || user === undefined || !connection || !context.isBotMaster(user)) return
+    if (context.isDelegated || !connection || (context.protocolMessage ? !profileScope || context.profileOwner !== profileScope || !mediaMaintenanceAuthorized(context) : user === undefined || !context.isBotMaster(user))) return
     const active = signal ? AbortSignal.any([signal, connection]) : connection
     if (active.aborted || !(await settings("bilibili")).parseVideoLink) return
     const target = await quotedTarget(context)
@@ -405,7 +415,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
       if (active?.aborted) return
       const config = await loadGlobalConfig()
       const permissions = new PermissionService({ permissions: config.permissions })
-      const subject = context.canManagePackages ? { ...context, isMaster: true } : context
+      const subject = mediaMaintenanceAuthorized(context) ? { ...context, isMaster: true } : context
       if (!permissions.explain(subject, "bilibili.download").ok) throw new Error($t("services.bilibili.video-command.text_a9c966feb5"))
       const bilibili = config.bilibili as BiliConfig
       const settings = { ...bilibili, ...bilibili.download }
@@ -465,7 +475,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
     }
     if (action.kind === "download" && !action.target) return $t("services.bilibili.video-command.text_749b1a5f23")
     const config = await loadGlobalConfig()
-    const service = new BilibiliService({ fetch, tuneweaveConfig: config.tuneweave, searchLimit: (config.bilibili as BiliConfig).search_limit })
+    const service = createService?.() ?? new BilibiliService({ fetch, tuneweaveConfig: config.tuneweave, searchLimit: (config.bilibili as BiliConfig).search_limit })
     switch (action.kind) {
       case "search":
         if (!action.keyword) return $t("services.bilibili.video-command.text_b708871132")
@@ -564,7 +574,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
       const url = target && URL.parse(target)
       if (!url || signal?.aborted) return
       const config = await loadGlobalConfig()
-      const service = new BilibiliService({ fetch, tuneweaveConfig: config.tuneweave })
+      const service = createService?.() ?? new BilibiliService({ fetch, tuneweaveConfig: config.tuneweave })
       const resolved = await service.resolveShortLink(url, signal)
       if (!isBiliVideoPage(resolved)) return
       const info = await service.getInfo(resolved.href, commentSignal(context))

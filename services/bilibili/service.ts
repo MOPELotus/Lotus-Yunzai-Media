@@ -656,7 +656,7 @@ export class BilibiliService {
   }
 
   async createQrLogin({ signal }: { signal?: AbortSignal } = {}) {
-    this.pendingAlias = "lotus-bilibili"
+    this.pendingAlias = this.tuneAccount || "lotus-bilibili"
     const qr = await this.tuneweave.request<TuneWeaveQr>("/v1/auth/qr", {
       method: "POST", body: { platform: "bilibili", account: this.pendingAlias, credential_mode: "server" },
       signal, redirect: "error",

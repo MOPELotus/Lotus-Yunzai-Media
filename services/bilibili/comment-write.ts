@@ -1,3 +1,6 @@
+import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
+import { mediaMaintenanceAuthorized, mediaMessageKey } from "../media/context.ts";
+import type { ScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -43,7 +46,7 @@ async function json(response: Response) {
   return record(JSON.parse(Buffer.concat(chunks, size).toString("utf8")))
 }
 
-export function createBiliCommentWriter(fetch: Request = globalThis.fetch, getRedis: GetSubscriptionRedis) {
+export function createBiliCommentWriter(fetch: Request = globalThis.fetch, getRedis: GetSubscriptionRedis, profileScope?: ScopedBusinessIdentity) {
   const metadata = new BilibiliService({ fetch })
   const dynamic = createBiliProvider({ fetch })
 
@@ -66,11 +69,14 @@ export function createBiliCommentWriter(fetch: Request = globalThis.fetch, getRe
   return async (url: URL, text: string, context: MessageFallbackContext, active: AbortSignal) => {
     const peer = context.message_type === "group" ? context.group_id : context.user_id
     const { self_id: bot, user_id: owner, message_id: id } = context
-    const allowed = () => !active.aborted && owner !== undefined && context.isBotMaster(owner) && !context.isDelegated
-    if (!allowed() || !peer || !bot || !id || !Number.isSafeInteger(id)) return
+    const protocol = protocolBusinessSession(context)
+    const allowed = () => !active.aborted && !context.isDelegated && (context.protocolMessage
+      ? !!profileScope && context.profileOwner === profileScope && mediaMaintenanceAuthorized(context)
+      : owner !== undefined && context.isBotMaster(owner))
+    if (!allowed() || (context.protocolMessage ? !protocol : !peer || !bot || !id || !Number.isSafeInteger(id))) return
     const redis = getRedis()
     if (!redis) return missing
-    const key = "lotus:media:bili-comment:" + createHash("sha256").update(JSON.stringify([
+    const key = "lotus:media:bili-comment:" + createHash("sha256").update(JSON.stringify(context.protocolMessage ? [mediaMessageKey(context)] : [
       context.adapter ?? "onebot", bot, context.message_type, peer, id,
     ])).digest("hex")
     let lock: Awaited<ReturnType<typeof lockBiliLogin>>

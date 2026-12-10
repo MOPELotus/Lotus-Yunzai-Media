@@ -1,3 +1,4 @@
+import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
 type Policy = "allow" | "deny" | "inherit" | "master_only"
 type Fields = Readonly<Record<string, unknown>>
 
@@ -67,9 +68,10 @@ export class PermissionService {
 export function resolvePermissionSubject(subject: unknown, groupIdOrScope: string | number = "", scope = "") {
   const event = fields(subject)
   if (isEventLike(event)) {
+    const protocol = protocolBusinessSession(event);
     return {
-      user: String(event.user_id || event.userId || ""),
-      group: event.group_id ? String(event.group_id) : event.groupId ? String(event.groupId) : "",
+      user: protocol?.actorKey ?? String(event.user_id || event.userId || ""),
+      group: protocol?.conversationKey ?? (event.group_id ? String(event.group_id) : event.groupId ? String(event.groupId) : ""),
       scope: scope || String(groupIdOrScope || ""),
       eventIsMaster: isTrue(event.isMaster),
     }

@@ -1,4 +1,4 @@
-import { mediaSessionKey } from "../media/context.ts";
+import { mediaSessionKey, mediaMaintenanceAuthorized } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -112,7 +112,7 @@ export function createBiliPgcPlayback({
     try {
       const config = await load()
       const permission = new PermissionService({ permissions: config.permissions })
-      const subject = context.canManagePackages ? { ...context, isMaster: true } : context
+      const subject = mediaMaintenanceAuthorized(context) ? { ...context, isMaster: true } : context
       if (!permission.explain(subject, "bilibili.download").ok) return fail($t("services.bilibili.pgc-playback.text_777920556f"))
       const settings = normalizeDownloadConfig(config.bilibili)
       if (!settings.enable) return fail($t("services.bilibili.pgc-playback.text_8268e0a5e9"))

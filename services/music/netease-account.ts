@@ -1,3 +1,4 @@
+import { isMusicOwner, type MusicOwner } from "./owner.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -8,22 +9,22 @@ import type { MusicService } from "./service.ts"
 
 export const neteaseAccountId = /^[1-9]\d{0,21}$/u
 export const musicAccountAlias = /^[A-Za-z0-9_-]{1,128}$/u
-export const neteaseOwnerAlias = (owner: number) => `lotus-nep-${owner}`
+export const neteaseOwnerAlias = (owner: MusicOwner) => `lotus-nep-${owner}`
 
-export interface OwnedNeteaseAccount { readonly owner: number; readonly alias: string; readonly uid: string }
+export interface OwnedNeteaseAccount { readonly owner: MusicOwner; readonly alias: string; readonly uid: string }
 
-function checked(owner: number, alias?: string, uid?: string | number): OwnedNeteaseAccount | undefined {
+function checked(owner: MusicOwner, alias?: string, uid?: string | number): OwnedNeteaseAccount | undefined {
   const id = String(uid ?? "")
   if (alias && musicAccountAlias.test(alias) && neteaseAccountId.test(id)) return { owner, alias, uid: id }
 }
 
-export function recordedNeteaseOwner(account: MusicAccount, owner: number) {
+export function recordedNeteaseOwner(account: MusicAccount, owner: MusicOwner) {
   return account.owner === owner || account.owner === undefined && account.alias === neteaseOwnerAlias(owner)
 }
 
-export async function findOwnedNeteaseAccount(api: Pick<MusicService, "accountsFile" | "partner">, owner: number, signal?: AbortSignal) {
+export async function findOwnedNeteaseAccount(api: Pick<MusicService, "accountsFile" | "partner">, owner: MusicOwner, signal?: AbortSignal) {
   signal?.throwIfAborted()
-  if (!Number.isSafeInteger(owner) || owner <= 0) return
+  if (!isMusicOwner(owner)) return
   const [{ netease: music }, partner] = await Promise.all([readMusicAccounts(api.accountsFile), api.partner.loadAccounts()])
   signal?.throwIfAborted()
   const byAlias = new Map<string, OwnedNeteaseAccount>()

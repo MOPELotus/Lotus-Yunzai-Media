@@ -1834,7 +1834,19 @@
     "services.xigua.preview.text_866aa30a0f": "西瓜视频封面不可用。",
     "services.xigua.preview.text_939dc2066a": "西瓜视频",
     "services.xigua.preview.text_a0c6561200": "播放 {value1}",
-    "services.xigua.preview.text_d06cba7a25": "西瓜视频私聊自动解析"
+    "services.xigua.preview.text_d06cba7a25": "西瓜视频私聊自动解析",
+    "services.subscriptions.scoped.no_profile": "暂无公开用户资料。",
+    "services.subscriptions.scoped.empty": "本会话暂无订阅。",
+    "services.subscriptions.scoped.owner_only": "仅已授权的机器人主人可以管理推送订阅。",
+    "services.subscriptions.scoped.uid_required": "请提供有效的用户 UID。",
+    "services.subscriptions.scoped.remove_failed": "未能取消订阅，请稍后重试。",
+    "services.subscriptions.scoped.removed": "已取消本会话的订阅。",
+    "services.subscriptions.scoped.unavailable": "当前协议未配置主动推送能力。",
+    "services.subscriptions.scoped.unverified": "未能核实该公开用户。",
+    "services.subscriptions.scoped.subscribe_failed": "未能建立推送订阅，请稍后重试。",
+    "services.subscriptions.scoped.updated": "已更新{platform}推送订阅：{name}（{uid}）。",
+    "services.official-video.scoped.enabled": "已订阅本会话的官方视频推送。",
+    "services.official-video.scoped.removed": "已取消本会话的官方视频推送。"
   },
   "parameters": {
     "core.render.image.text_e929e6d826": {

@@ -1,3 +1,4 @@
+import { isMusicOwner, type MusicOwner } from "./owner.ts";
 import { mediaSessionKey, type MediaBusinessContext } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
@@ -66,7 +67,7 @@ interface MusicLogin {
   key: string
   alias: string
   image: string
-  owner?: number
+  owner?: MusicOwner
 }
 
 export interface MusicConfig {
@@ -154,11 +155,11 @@ export class MusicService {
     const [account] = linked
     if (linked.length !== 1 || !account?.tuneweave_account || !musicAccountAlias.test(account.tuneweave_account) ||
         !neteaseAccountId.test(String(account.uid ?? ""))) return
-    const owner = Number(account.qq)
+    const owner = isMusicOwner(account.qq) ? account.qq : Number(account.qq)
     await saveMusicAccount("netease", { alias: account.tuneweave_account, uid: account.uid, nickname: account.nickname, credential: "",
-      ...(Number.isSafeInteger(owner) && owner > 0 && { owner }) }, { file: this.accountsFile, expected: null })
+      ...(isMusicOwner(owner) && { owner }) }, { file: this.accountsFile, expected: null })
   }
-  async reuseNeteaseLogin(owner: number, signal: AbortSignal, selectPublic: boolean) {
+  async reuseNeteaseLogin(owner: MusicOwner, signal: AbortSignal, selectPublic: boolean) {
     const currentBinding = await findOwnedNeteaseAccount(this, owner, signal)
     const oldAccounts = currentBinding ? [] : (await this.partner.loadAccounts()).filter(account =>
       !account.tuneweave_account && Boolean(account.cookie) && String(account.qq) === String(owner) &&
@@ -205,7 +206,7 @@ export class MusicService {
     }
     return true
   }
-  async reuseMusicLogin(platform: string, owner: number, signal: AbortSignal, selectPublic: boolean) {
+  async reuseMusicLogin(platform: string, owner: MusicOwner, signal: AbortSignal, selectPublic: boolean) {
     if (platform === "netease") return this.reuseNeteaseLogin(owner, signal, selectPublic)
     const saved = (await readMusicAccounts(this.accountsFile))[platform]
     if (!saved?.alias || !musicAccountAlias.test(saved.alias) || saved.owner !== owner || !saved.uid) return false
@@ -465,9 +466,10 @@ export class MusicService {
   }
   recoverTasks() { return recoverMediaTasks(this.tasksDir) }
   async cleanup(result: { taskDir: string }) { await releaseMediaTask(this.tasksDir, result.taskDir) }
-  async createLogin(platform: string, owner: number | undefined, loginType?: string, { signal }: { signal?: AbortSignal } = {}): Promise<MusicLogin> {
+  async createLogin(platform: string, owner: MusicOwner | undefined, loginType?: string, { signal }: { signal?: AbortSignal } = {}): Promise<MusicLogin> {
     if (!Object.hasOwn(MUSIC_PLATFORMS, platform)) throw new Error($t("services.music.service.text_7a1608a226"))
-    const alias = platform === "netease" && owner !== undefined ? neteaseOwnerAlias(owner) : `lotus-music-${platform}`
+    const alias = platform === "netease" && owner !== undefined ? neteaseOwnerAlias(owner) :
+      typeof owner === "string" && isMusicOwner(owner) ? `lotus-music-${platform}-${owner}` : `lotus-music-${platform}`
     const qr = await this.tuneweave.request<QrCode>("/v1/auth/qr", {
       method: "POST", body: { platform, account: alias, credential_mode: "both", ...(loginType ? { login_type: loginType } : {}) },
       signal, redirect: "error",
@@ -475,7 +477,7 @@ export class MusicService {
     if (!qr.transaction_id || !qr.url && !qr.image_data_url) throw new Error($t("services.music.service.text_b175bf3b3e"))
     return { platform, key: qr.transaction_id, alias, image: qr.image_data_url || await QRCode.toDataURL(qr.url!), owner }
   }
-  async waitLogin(login: Pick<MusicLogin, "platform" | "key" | "alias"> & { owner?: number },
+  async waitLogin(login: Pick<MusicLogin, "platform" | "key" | "alias"> & { owner?: MusicOwner },
     { signal, timeoutMs = musicLoginTimeout(login.platform), pollMs = 3000 }: { signal?: AbortSignal; timeoutMs?: number; pollMs?: number } = {}) {
     const deadline = Date.now() + timeoutMs
     while (Date.now() < deadline) {

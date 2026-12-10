@@ -1,3 +1,6 @@
+import { replyConfirmationOptions } from "../../../../lib/reply-confirmation.ts";
+import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
+import { mediaMaintenanceAuthorized } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -23,14 +26,15 @@ async function loginError(context: MessageFallbackContext, message: string) {
   return png ? { type: "image" as const, file: png } : message
 }
 
-export function createBilibiliLogin({ signal }: { readonly signal?: AbortSignal }) {
+export function createBilibiliLogin({ signal, profileScope, createService }: { readonly signal?: AbortSignal; readonly profileScope?: ScopedBusinessIdentity; readonly createService?: () => BilibiliService }) {
   let signingIn = false
   const matches = (message: string) => message === command || message === switchCommand
   const fallback: MessageFallback = async (message, context) => {
     if (!matches(message)) return
-    const friend = context.privateCredentialSignal
-    if (context.isDelegated || context.message_type !== "private" || !friend || context.user_id === undefined ||
-        !context.isBotMaster(context.user_id)) {
+    const scoped = profileScope && isScopedBusinessIdentity(profileScope) && context.profileOwner === profileScope && mediaMaintenanceAuthorized(context) ? profileScope : undefined
+    const friend = scoped?.signal ?? (context.protocolMessage ? undefined : context.privateCredentialSignal)
+    if (context.isDelegated || context.profileOwner !== undefined && !context.protocolMessage || context.message_type !== "private" || !friend ||
+        (!scoped && (context.user_id === undefined || !context.isBotMaster(context.user_id)))) {
       return loginError(context, $t("services.bilibili.login-command.text_4f1c3406e6"))
     }
     const active = signal ? AbortSignal.any([signal, friend]) : friend
@@ -43,9 +47,9 @@ export function createBilibiliLogin({ signal }: { readonly signal?: AbortSignal 
       }
       if (signingIn) return $t("services.bilibili.login-command.text_559a364c22")
       signingIn = acquired = true
-      const service = new BilibiliService({ tuneweaveConfig: config.tuneweave })
+      const service = createService?.() ?? new BilibiliService({ tuneweaveConfig: config.tuneweave })
       const shared = biliSharedSession({ createService: async () => service,
-        enabled: async () => (await settings.settings("bilibili")).sharedBiliLogin })
+        enabled: async () => !scoped && (await settings.settings("bilibili")).sharedBiliLogin })
       if (message === command && await service.hasReusableLogin(active)) {
         return $t("services.bilibili.login-command.text_102f4a7659")
       }
@@ -70,7 +74,7 @@ export function createBilibiliLogin({ signal }: { readonly signal?: AbortSignal 
           ? $t("services.bilibili.login-command.text_178a17312a") + link.href : undefined
       if (!prompt) return $t("services.bilibili.login-command.text_c8674a0f5b")
       let delivered = false
-      await context.reply(prompt, false, { onDelivered: () => { delivered = true } })
+      await context.reply(prompt, false, replyConfirmationOptions(context, () => { delivered = true }))
       if (!delivered) return $t("services.bilibili.login-command.text_22a38f0a99")
       active.throwIfAborted()
       const result = await service.waitQrLogin({ qrcodeKey: qr.qrcodeKey, signal: active })

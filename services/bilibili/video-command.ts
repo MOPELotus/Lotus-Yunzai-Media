@@ -1,6 +1,6 @@
 import type { ScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
 import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
-import { mediaSessionKey, mediaBusinessSignal, mediaBusinessConnection, mediaMaintenanceAuthorized } from "../media/context.ts";
+import { mediaSessionKey, mediaBusinessSignal, mediaBusinessConnection, mediaMaintenanceAuthorized, mediaProtocolQuote } from "../media/context.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
 const $t = createTextTranslator("media", messageCatalog.messages);
@@ -217,7 +217,19 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
 
   async function quotedTarget(context: MessageFallbackContext, cardOnly = false) {
     if (context.isDelegated || signal?.aborted || context.reply_id === undefined) return
-    if (context.protocolMessage && !cardOnly) return receivedPreview(context)?.target
+    if (context.protocolMessage) {
+      const quoted = await mediaProtocolQuote(context, mediaBusinessSignal(context, signal));
+      const card = quoted?.message[0];
+      if (card?.type === "json" || card?.type === "light_app") return quotedBiliCardLink(card.data) ?? undefined;
+      if (quoted) {
+        const text = buildMediaMessageText({ message: quoted.message });
+        if (link.test(text)) {
+          const target = (createService?.() ?? new BilibiliService({ fetch })).extractTarget(text);
+          return target && /^(?:BV[0-9A-Za-z]{10}|av[0-9]+)$/iu.test(target) ? `https://www.bilibili.com/video/${target.replace(/^bv/iu, "BV").replace(/^av/iu, "av")}` : target ?? undefined;
+        }
+      }
+      return receivedPreview(context)?.target;
+    }
     const source = await context.lookupReply?.().catch(() => undefined)
     const card = source?.message[0]
     if (!source || signal?.aborted) return
@@ -277,9 +289,9 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
     const options = await settings("bilibili")
     const active = commentSignal(context)
     if (!options.parseVideoLink || active?.aborted) return
-    const source = context.protocolMessage ? undefined : await context.lookupReply?.().catch(() => undefined)
+    const source = context.protocolMessage ? await mediaProtocolQuote(context, mediaBusinessSignal(context, signal)) : await context.lookupReply?.().catch(() => undefined)
     if ((!source && !context.protocolMessage) || active?.aborted) return
-    const preview = receivedPreview(context, source?.user_id)
+    const preview = receivedPreview(context, source && "user_id" in source ? source.user_id : undefined)
     if (!preview) return
     const discussion = preview.discussion
     if (!discussion?.rows.length) return $t("services.bilibili.video-command.text_c780ea699e")

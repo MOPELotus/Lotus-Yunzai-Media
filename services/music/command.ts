@@ -1,7 +1,7 @@
 import { isScopedBusinessIdentity, type ScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
 import type { MusicOwner } from "./owner.ts";
 import { protocolBusinessSession } from "../../../../lib/protocol-business-session.ts";
-import { mediaBusinessSignal, mediaBusinessConnection, mediaMaintenanceAuthorized } from "../media/context.ts";
+import { mediaBusinessSignal, mediaBusinessConnection, mediaMaintenanceAuthorized, mediaProtocolQuote } from "../media/context.ts";
 import { replyConfirmationOptions } from "../../../../lib/reply-confirmation.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
 import messageCatalog from "../../i18n/zh-CN.json";
@@ -935,6 +935,11 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
       const direct = playCommand.exec(message)
       const keyword = direct?.[1]?.trim() ?? legacy?.keyword ?? ""
       const mode = direct?.[2]
+      if (!keyword && context.protocolMessage && context.reply_id !== undefined) {
+        const quote = await mediaProtocolQuote(context, mediaBusinessSignal(context, moduleSignal));
+        const quoted = quote && findMusicShare("", { ...context, message: quote.message, raw_message: "" });
+        if (quoted) return handleMusicShare(context, quoted, true);
+      }
       if (!keyword) return playHelp
       if (/^https?:\/\//iu.test(keyword)) {
         const share = parseMusicShare(keyword)

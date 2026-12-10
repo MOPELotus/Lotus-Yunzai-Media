@@ -1,3 +1,4 @@
+import { mediaProtocolQuote } from "../media/context.ts";
 import { isMusicOwner } from "./owner.ts";
 import { isScopedBusinessIdentity } from "../../../../lib/scoped-business-identity.ts";
 import { createTranslator as createTextTranslator } from "../../../../packages/i18n/index.ts";
@@ -171,10 +172,13 @@ export function createCloudCommands({ signal, ownerSignal, open, sendVoice, acco
         if (accountBusy?.()) return $t("services.music.cloud-command.text_900b2c06f7")
         writing.add(binding.key)
         try {
-          const quote = context.reply_id && context.lookupReply ? await context.lookupReply() : undefined
+          const protocolQuote = context.protocolMessage && context.reply_id ? await mediaProtocolQuote(context, active) : undefined
+          const quote = !context.protocolMessage && context.reply_id && context.lookupReply ? await context.lookupReply() : undefined
           active.throwIfAborted()
-          const attachment = context.reply_id ? quote?.user_id === owner ? quote.attachment : undefined : context.attachment
-          if (!attachment || context.canReadAttachments !== true || !isChatFileName(attachment.name)) return $t("services.music.cloud-command.text_66b67a936f")
+          const attachment = context.reply_id ? context.protocolMessage
+            ? protocolQuote?.actor === context.protocolMessage.actor ? protocolQuote.attachment : undefined
+            : quote?.user_id === owner ? quote.attachment : undefined : context.attachment
+          if (!attachment || (!protocolQuote?.attachment && context.canReadAttachments !== true) || !isChatFileName(attachment.name)) return $t("services.music.cloud-command.text_66b67a936f")
           if (attachment.size !== undefined && (attachment.size <= 0 || attachment.size > maxChatFileBytes)) return $t("services.music.cloud-command.text_c5fe0c967f")
           const bytes = await attachment.read(active)
           active.throwIfAborted()

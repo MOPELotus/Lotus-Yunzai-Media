@@ -47,3 +47,17 @@ export function mediaMaintenanceAuthorized(context: MediaBusinessContext & { rea
   const cap = context.profileOwner;
   return !!cap && isScopedBusinessIdentity(cap) && cap.current() && cap.allows("host-maintenance") && !!protocolBusinessSession(context);
 }
+
+/** Reference data comes only from the current protocol hook and the actual quoted conversation/message. */
+export async function mediaProtocolQuote(context: MediaBusinessContext & {
+  readonly reply_id?: string | number; readonly isDelegated?: boolean;
+  readonly protocolQuote?: import("../../../../lib/messages.ts").MessageEvent["protocolQuote"];
+}, signal: AbortSignal) {
+  const session = protocolBusinessSession(context), reference = context.protocolMessage?.replyTo;
+  if (!session || context.isDelegated || !reference || String(context.reply_id) !== reference || !context.protocolQuote) return;
+  await session.verify(); signal.throwIfAborted();
+  const quoted = await context.protocolQuote(signal).catch(() => undefined);
+  await session.verify(); signal.throwIfAborted();
+  if (!quoted || quoted.messageId !== reference || quoted.conversationKey !== session.conversationKey || !quoted.actor || !Array.isArray(quoted.message)) return;
+  return quoted;
+}

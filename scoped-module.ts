@@ -1,7 +1,8 @@
+import { createBiliPgcPreview } from "./services/bilibili/pgc.ts";
 import { scopedPartnerSlotDue } from "./services/music/partner-slot.ts";
 import { createScopedOfficialVideo } from "./services/official-video/scoped.ts";
 import { createOfficialVideoFeed } from "./services/official-video/feed.ts";
-import { createBilibiliVideoCommands } from "./services/bilibili/video-command.ts";
+import { createBilibiliVideoCommands, biliFeatureNames } from "./services/bilibili/video-command.ts";
 import { scopedSubscriptionRedis } from "./services/subscriptions/scoped-redis.ts";
 import { subscriptionSession } from "./services/subscriptions/session.ts";
 import { createBiliProvider } from "./services/subscriptions/bilibili/index.ts";
@@ -73,7 +74,8 @@ export async function createScopedModule({ profileScope, signal: lifecycle, lock
   const sources = providers ?? { bilibili: createBiliProvider({ fetch: transport, session: biliCookies }), weibo: createWeiboProvider({ fetch: transport, session: weiboCookies }) };
   const createBiliService = () => bilibiliService ?? new BilibiliService({ tuneweave, fetch: transport, tuneAccount: `lotus-bilibili-${profileScope.owner}`, accountFile: join(root, "bilibili", "account.yaml"), legacyAccountFiles: [], tasksDir: join(root, "bilibili", "tasks") });
   const biliLogin = createBilibiliLogin({ signal, profileScope, createService: createBiliService });
-  const video = createBilibiliVideoCommands({ signal, profileScope, createService: createBiliService, fetch: transport, getRedis: privateRedis });
+  const pgc = createBiliPgcPreview({ signal, fetcher: transport, playback: { cdnFetch: transport, taskRoot: join(root, "bilibili", "pgc-tasks") } });
+  const video = createBilibiliVideoCommands({ signal, profileScope, createService: createBiliService, fetch: transport, getRedis: privateRedis, resolvedPgc: pgc.resolved });
   const cookieLogin = biliSubscriptionLogin({ signal, directory: root, lockFile, getRedis: privateRedis, owner, fetch: transport });
   const weiboLogin = weiboSubscriptionLogin({ signal, getRedis: privateRedis, session: weiboCookies, owner, fetch: transport });
   const officialVideo = createScopedOfficialVideo({ scope: profileScope, signal, lockFile, feed: createOfficialVideoFeed(transport) });
@@ -90,13 +92,14 @@ export async function createScopedModule({ profileScope, signal: lifecycle, lock
       await authorized();
       await task.notify([`Lotus-Yunzai · 网易云音乐合伙人`, ...('accounts' in report ? report.accounts : []).map(row => `${row.nickname}：${row.success} 成功，${row.fail} 失败`)].join("\n"));
     },
-  }, fallbackFeatures: context => profileScope.current() ? [...subscriptions.features(context), ...music.features(contextFor(context)), ...video.features(context), ...(biliLogin.matches(context.normalizedMessage) ? ["[media] B 站视频"] : [])] : [], fallback: async (message, context) => {
+  }, fallbackFeatures: context => profileScope.current() ? [...subscriptions.features(context), ...music.features(contextFor(context)), ...video.features(context), ...(biliLogin.matches(context.normalizedMessage) || pgc.matches(context.normalizedMessage, context) ? biliFeatureNames : [])] : [], fallback: async (message, context) => {
     await profileScope.verify(); signal.throwIfAborted();
     if (context.profileOwner !== profileScope || !protocolBusinessSession(context)) return;
     if (/^#?(?:添加|订阅|开启|取消|删除|关闭)B站视频推送\s*$/iu.test(message) && context.reply_id !== undefined) {
       const author = await video.quotedAuthor(context);
       await profileScope.verify(); if (author) message += " " + author;
     }
+    if (pgc.matches(message, context)) { const result = await pgc.fallback(message, context); await profileScope.verify(); signal.throwIfAborted(); return result; }
     const result = await biliLogin.fallback(message, context) ?? await cookieLogin(message, context) ?? await weiboLogin(message, context) ?? await officialVideo.fallback(message, context) ?? await subscriptions.fallback(message, context) ?? await music.fallback(message, contextFor(context)) ?? await video.fallback(message, context);
     await profileScope.verify(); signal.throwIfAborted(); return result;
   }, dispose: async () => { stopped.abort(); await Promise.all([music.dispose(), video.dispose()]); } };

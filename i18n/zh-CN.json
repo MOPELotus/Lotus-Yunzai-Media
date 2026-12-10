@@ -411,6 +411,14 @@
     "services.xigua.preview": {
       "description": "西瓜视频分享链接解析、封面校验抓取与公开预览卡片生成",
       "source": "plugins/media/services/xigua/preview.ts"
+    },
+    "services.subscriptions.scoped": {
+      "description": "QQBot 会话动态订阅的权限校验、用户核实、订阅列表与推送任务管理",
+      "source": "plugins/media/services/subscriptions/scoped.ts"
+    },
+    "services.official-video.scoped": {
+      "description": "QQBot 当前会话的官方视频推送订阅与取消回执",
+      "source": "plugins/media/services/official-video/scoped.ts"
     }
   },
   "messages": {
@@ -2499,6 +2507,11 @@
     },
     "services.xigua.preview.text_a0c6561200": {
       "value1": "格式化后的视频播放量数值"
+    },
+    "services.subscriptions.scoped.updated": {
+      "platform": "订阅来源平台名称",
+      "name": "已核实的订阅作者名称",
+      "uid": "订阅作者的平台用户编号"
     }
   }
 }

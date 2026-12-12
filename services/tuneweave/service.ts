@@ -619,8 +619,19 @@ export class TuneWeaveService {
     await fs.rm(path.join(this.root, "process.json"), { force: true })
   }
 
-  async updateIfRequired({ notify = async () => {}, onTaskProgress }: { notify?: Notify; onTaskProgress?: TaskProgressHandler } = {}) {
-    return this.lifecycle(() => this.updateInstalled({ notify, onTaskProgress }))
+  async updateIfRequired({ notify, onTaskProgress, signal }: Pick<UpdateOptions, "notify" | "onTaskProgress" | "signal"> = {}) {
+    return this.lifecycle(async () => {
+      signal?.throwIfAborted()
+      try { this.localUrl() } catch { return { skipped: true, reason: "external" } }
+      const status = await this.status("bilibili", signal, "error")
+      if (!status.reachable) return { ...status, skipped: true, reason: status.state === "stopped" ? "not_running" : "status_unknown" }
+      const record = await fs.lstat(path.join(this.root, "process.json")).catch(error => {
+        if (errorCode(error) !== "ENOENT") throw error
+      })
+      if (!record || !(await this.managedProcess()).alive) return { skipped: true, reason: "unmanaged" }
+      const manifest = await this.releaseManifest(signal, onTaskProgress)
+      return this.updateInstalled({ status, manifest, notify, onTaskProgress, signal })
+    })
   }
 
   async updateInstalled({ notify, onTaskProgress, status, manifest, repair = false, platform = "bilibili", signal }: UpdateOptions = {}) {

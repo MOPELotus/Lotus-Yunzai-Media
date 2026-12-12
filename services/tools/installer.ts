@@ -160,6 +160,22 @@ export class ToolInstallerService {
     return { ok: items.every(item => item.ok), skipped: false, binDir, items }
   }
 
+  async updateManaged(signal: AbortSignal) {
+    const config = normalizeToolsConfig(await this.getConfig())
+    const directory = resolveMaybeData(config.dir)
+    const bin = resolveMaybeData(config.bin_dir)
+    const file = path.join(directory, "ffmpeg-install.json")
+    const stat = await fs.lstat(file).catch(error => { if (!isMissingFile(error)) throw error })
+    if (!stat?.isFile()) return "unmanaged"
+    const receipt = readReceipt(JSON.parse(await fs.readFile(file, "utf8")))
+    if (!receipt?.files || receipt.repo !== config.ffmpeg.repo || !receipt.assetId) return "unmanaged"
+    const files = await fingerprintPayload(bin, this.platform, signal)
+    if (![config.ffmpeg.command, "ffprobe"].every(command => files[commandFileName(command, this.platform)]) ||
+        JSON.stringify(files) !== JSON.stringify(receipt.files)) return "modified"
+    const result = await this.ensureTool("ffmpeg", config, { signal })
+    return result.updateDeferred ? "deferred" : result.status
+  }
+
   async ensureAll(options: EnsureOptions = {}) {
     const { signal } = options
     signal?.throwIfAborted()

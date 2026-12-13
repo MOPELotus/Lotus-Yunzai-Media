@@ -10,3 +10,5 @@
 - **SM3 哈希**：使用 [sm-crypto](https://github.com/JuneAndGreen/sm-crypto) 的 MIT 许可实现。
 
 详细说明见 [README.md](README.md)。
+
+参考 ikenxuan/karin-plugin-kkk 提交 57b54a2ec9271dad03161056eaf20320afe59c35（上游 GPL-3.0 协议），独立适配抖音原比例静态封面优先及回退逻辑与 is_h265 编码判定，未接入 App 接口。

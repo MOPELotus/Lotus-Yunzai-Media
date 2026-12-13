@@ -57,6 +57,9 @@ interface WireVideo {
   play_addr_265?: WireAddress
   play_addr?: WireAddress
   download_addr?: WireAddress
+  is_h265?: number
+  cover_original_scale?: unknown
+  animated_cover?: unknown
   origin_cover?: unknown
   cover?: unknown
   duration?: unknown
@@ -206,13 +209,17 @@ export function videoSources(video: WireVideo = {}): MediaSource[] {
   const unsupported = rows.filter(entry => (entry.is_bytevc1 ?? 0) > 1 || marked(entry.play_addr?.url_key) ||
     marked(jsonObject<{ v_gear_id?: string }>(entry.video_extra).v_gear_id))
   const blockedUrls = new Set(unsupported.flatMap(entry => sourceFromAddress(entry.play_addr, entry)?.urls ?? []))
+  if ((video.is_h265 ?? 0) > 1) {
+    for (const url of sourceFromAddress(video.play_addr)?.urls ?? []) blockedUrls.add(url)
+  }
   const compatible = (address?: WireAddress) => !marked(address?.url_key) &&
     !(sourceFromAddress(address)?.urls.some(url => blockedUrls.has(url)))
   const sources = rows.filter(entry => !unsupported.includes(entry) && compatible(entry.play_addr))
     .map(entry => sourceFromAddress(entry.play_addr, entry)).filter((source): source is MediaSource => Boolean(source))
   for (const [key, h264] of [["play_addr_h264", true], ["play_addr_265", false], ["play_addr", false], ["download_addr", false]] as const) {
     if (!compatible(video[key])) continue
-    const source = sourceFromAddress(video[key], { h264, ...(key === "play_addr_265" ? { is_bytevc1: 1 } : {}) })
+    const codec = key === "play_addr_265" ? 1 : key === "play_addr" ? video.is_h265 : undefined
+    const source = sourceFromAddress(video[key], { h264, is_bytevc1: codec })
     if (source && !sources.some(item => item.urls.join("\n") === source.urls.join("\n"))) sources.push(source)
   }
   return sources
@@ -298,6 +305,13 @@ function articleBlocks(info: WireArticle, warnings: string[]) {
   return { blocks, cover: staticImageUrls(content.head_poster_list)[0], markdown }
 }
 
+function videoCover(video?: WireVideo) {
+  for (const field of [video?.origin_cover, video?.cover_original_scale, video?.cover, video?.animated_cover]) {
+    const urls = staticImageUrls(field)
+    if (urls.length) return urls.find(url => !/(?:^|[~:_/-])(?:thumb|[1-3]?\d{2}x[1-3]?\d{2})(?:[.?:_/-]|$)/iu.test(url)) ?? urls[0]
+  }
+}
+
 export function normalizeDouyinWork(detail: AwemeDetail, { source = "web", expectedId }: NormalizeOptions = {}) {
   const id = douyinWorkId(detail?.aweme_id)
   if (!id || expectedId && id !== expectedId) throw new DouyinError("invalid_detail", $t("services.douyin.model.text_2e903c4bb5"))
@@ -342,7 +356,7 @@ export function normalizeDouyinWork(detail: AwemeDetail, { source = "web", expec
   return {
     platform: "douyin" as const, id, type, title, desc: plainText(detail.desc), owner,
     author: { id: String(author.uid || ""), secUid: author.sec_uid || "", name: owner, avatar: staticImageUrls(author.avatar_thumb)[0] },
-    cover: article?.cover || staticImageUrls(detail.video?.origin_cover, detail.video?.cover, ...media.map(item => item.urls))[0] || "",
+    cover: article?.cover || videoCover(detail.video) || staticImageUrls(...media.map(item => item.urls))[0] || "",
     url: `https://www.douyin.com/${isArticle ? "article" : images.length ? "note" : "video"}/${id}`,
     createdAt, duration: (positive(detail.video?.duration || detail.duration) || 0) / 1000,
     stat: { like: count(statistics.digg_count), reply: count(statistics.comment_count), favorite: count(statistics.collect_count), share: count(statistics.share_count), view: count(statistics.play_count) },

@@ -162,3 +162,20 @@ test("clip slides retain their video while using their own cover when the pictur
   expect(onlyVideo.media[0].sources[0].urls).toEqual([clip])
   expect(onlyVideo.media[0].urls).toEqual([])
 })
+
+test("direct video codec flags exclude unsupported aliases and preserve HEVC", () => {
+  const address = { url_list: [clip] }
+  expect(videoSources({ play_addr: address, is_h265: 1 })[0].codec).toBe("h265")
+  expect(videoSources({ play_addr: address, download_addr: address, is_h265: 2 })).toEqual([])
+  expect(videoSources({ play_addr: address, is_h265: 2, play_addr_h264: { url_list: [clip + "?avc"] } })[0].codec).toBe("h264")
+})
+
+test("video cover preference stays within the original field before falling back", () => {
+  const cover = video => normalizeDouyinWork({ aweme_id: id, video: { play_addr: { url_list: [clip] }, ...video } }).cover
+  const small = image.replace("image.png", "100x100.png")
+  const scaled = { url_list: [image + "?scaled"] }
+  expect(cover({ origin_cover: { url_list: [small, image] }, cover_original_scale: scaled })).toBe(image)
+  expect(cover({ origin_cover: { url_list: [small] }, cover_original_scale: scaled })).toBe(small)
+  expect(cover({ cover_original_scale: scaled, cover: { url_list: [image] } })).toBe(image + "?scaled")
+  expect(cover({ animated_cover: { url_list: [image] } })).toBe(image)
+})

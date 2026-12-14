@@ -121,7 +121,7 @@ export interface AwemeDetail {
   desc?: string
   author?: { uid?: string | number; sec_uid?: string; nickname?: string; avatar_thumb?: unknown }
   statistics?: { digg_count?: unknown; comment_count?: unknown; collect_count?: unknown; share_count?: unknown; play_count?: unknown }
-  music?: { id?: string | number; title?: string; author?: string; play_url?: unknown; cover_large?: unknown }
+  music?: { id?: string | number; title?: string; author?: string; original_musician_display_name?: string; owner_nickname?: string; play_url?: unknown; cover_large?: unknown }
   mix_info?: { mix_id?: string | number; mix_name?: string }
   is_slides?: boolean
 }
@@ -360,7 +360,7 @@ export function normalizeDouyinWork(detail: AwemeDetail, { source = "web", expec
     url: `https://www.douyin.com/${isArticle ? "article" : images.length ? "note" : "video"}/${id}`,
     createdAt, duration: (positive(detail.video?.duration || detail.duration) || 0) / 1000,
     stat: { like: count(statistics.digg_count), reply: count(statistics.comment_count), favorite: count(statistics.collect_count), share: count(statistics.share_count), view: count(statistics.play_count) },
-    music: detail.music ? { id: String(detail.music.id || ""), title: detail.music.title || "", author: detail.music.author || "", urls: mediaUrls(detail.music.play_url), cover: staticImageUrls(detail.music.cover_large)[0] } : undefined,
+    music: detail.music ? { id: String(detail.music.id || ""), title: detail.music.title || "", author: [detail.music.original_musician_display_name, detail.music.owner_nickname, detail.music.author].map(plainText).find(Boolean) || "", urls: mediaUrls(detail.music.play_url), cover: staticImageUrls(detail.music.cover_large)[0] } : undefined,
     collection: detail.mix_info ? { id: String(detail.mix_info.mix_id || ""), title: detail.mix_info.mix_name || "" } : undefined,
     isCollection: detail.is_slides === true, media, sources, article, source, warnings,
   }

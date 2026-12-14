@@ -179,3 +179,13 @@ test("video cover preference stays within the original field before falling back
   expect(cover({ cover_original_scale: scaled, cover: { url_list: [image] } })).toBe(image + "?scaled")
   expect(cover({ animated_cover: { url_list: [image] } })).toBe(image)
 })
+
+test("work music author falls back without requiring a musician account", () => {
+ const input={aweme_id:id,desc:'fixture',video:{play_addr_h264:{url_list:[clip]}}};
+ for(const [music,author] of [
+  [{original_musician_display_name:'  Original  ',owner_nickname:'Owner',author:'Credit'},'Original'],
+  [{original_musician_display_name:' ',owner_nickname:' Owner ',author:'Credit'},'Owner'],
+  [{original_musician_display_name:null,owner_nickname:'',author:'Credit'},'Credit'],
+  [{original_musician_display_name:{},owner_nickname:[],author:null},''],
+ ])expect(normalizeDouyinWork({...input,music:{id:'123',title:'fixture',...music}},'web').music.author).toBe(author);
+});

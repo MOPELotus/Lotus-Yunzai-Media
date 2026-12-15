@@ -12,3 +12,5 @@
 详细说明见 [README.md](README.md)。
 
 参考 ikenxuan/karin-plugin-kkk 提交 57b54a2ec9271dad03161056eaf20320afe59c35（上游 GPL-3.0 协议），独立适配抖音原比例静态封面优先及回退逻辑与 is_h265 编码判定，未接入 App 接口。
+
+参考 https://github.com/ikenxuan/karin-plugin-kkk/commit/3628146cf4b8686be826c78746ced5e205dd3735（GPL-3.0）。在现有小红书公开预览中新增三个精确域名：rednote.com、www.rednote.com、m.rednote.com；其余仍沿用原有页面同笔记校验、短链与公开访问限制。

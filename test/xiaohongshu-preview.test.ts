@@ -103,3 +103,32 @@ test("小红书面板继承旧小红书禁用及私聊开关，可按来源落�
     expect(await loadPublicShareConfig("xhs", root)).toMatchObject({ enable: true, privatePreview: false })
   } finally { await rm(temp, { recursive: true, force: true }) }
 })
+
+
+test("RedNote shares use the existing note preview and reject lookalike hosts", async () => {
+  const controller = new AbortController()
+  const calls: string[] = []
+  const module = await createModule({ lockFile, signal: controller.signal, xiaohongshu: {
+    loadConfig: async () => ({ enable: true, privatePreview: false, permissions: {} }),
+    async fetch(url) {
+      calls.push(url)
+      if (url === short) return Response.redirect(`https://www.rednote.com/discovery/item/${id}?xsec_token=fixture`)
+      return new Response(page({ imageList: [] }, new URL(url).origin + "/explore/" + id), { headers: { "Content-Type": "text/html" } })
+    },
+    async render() { return Buffer.from("fixture") },
+  } })
+  const registry = new CommandRegistry()
+  registry.registerModule({ name: "@lotus-yunzai/media", ...module })
+  const dispatch = (msg: string) => registry.dispatchFallback(event(msg), () => true, () => false)
+  try {
+    for (const host of ["rednote.com", "www.rednote.com", "m.rednote.com"]) {
+      const link = `https://${host}/explore/${id}?xsec_token=fixture`
+      expect(await dispatch(link)).toEqual([{ type: "image", file: Buffer.from("fixture") }, { type: "text", text: link }])
+    }
+    expect(await dispatch(short)).toEqual([{ type: "image", file: Buffer.from("fixture") }, { type: "text", text: short }])
+    const count = calls.length
+    for (const host of ["rednote.com.evil.example", "evilrednote.com", "rednote.com@evil.example"])
+      expect(await dispatch(`https://${host}/explore/${id}`)).toBeUndefined()
+    expect(calls.length).toBe(count)
+  } finally { controller.abort(); await module.dispose() }
+})

@@ -15,7 +15,8 @@ const feature = "[media] 小红书公开预览"
 const notePath = /^\/(?:explore|discovery\/item)\/([0-9a-f]{24})\/?$/iu
 const shortPath = /^\/(?:[ao]\/[A-Za-z0-9]{3,32}|[A-Za-z0-9]{3,32})\/?$/u
 const shortHosts = new Set(["xhslink.com", "xhslink.cn"])
-const noteHosts = new Set(["www.xiaohongshu.com", "xiaohongshu.com", "m.xiaohongshu.com"])
+const noteHosts = new Set(["www.xiaohongshu.com", "xiaohongshu.com", "m.xiaohongshu.com",
+  "www.rednote.com", "rednote.com", "m.rednote.com"])
 const maxCover = 3 * 1024 * 1024
 
 function share(value: string) {

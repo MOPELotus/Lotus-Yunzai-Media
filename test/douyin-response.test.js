@@ -189,3 +189,50 @@ test("work music author falls back without requiring a musician account", () => 
   [{original_musician_display_name:{},owner_nickname:[],author:null},''],
  ])expect(normalizeDouyinWork({...input,music:{id:'123',title:'fixture',...music}},'web').music.author).toBe(author);
 });
+
+test('filtered HTTP200 work responses are classified before empty-detail retry or SSR fallback', async () => {
+  for (const [reason, code] of [['private_filter', 'unavailable'], ['status_self_see', 'unavailable'],
+    ['base_charge_limit_source', 'source_restricted'], ['unknown_filter', 'content_filtered']]) {
+    const requests = []
+    let visitors = 0
+    const service = new DouyinService({ visitor: { get: async () => { visitors++; return '' } }, sign: () => 'fixture',
+      fetch: async input => { requests.push(new URL(input).pathname); return Response.json({ status_code: 0, filter_detail: { filter_reason: reason } }) },
+    })
+    await expect(service.getInfo({ id })).rejects.toMatchObject({ code })
+    expect(requests).toEqual(['/aweme/v1/web/aweme/detail/'])
+    expect(visitors).toBe(1)
+  }
+})
+
+test('HTTP403 keeps its status and stops alternate detail fetching', async () => {
+  const requests = []
+  const service = new DouyinService({ visitor: { get: async () => '' }, sign: () => 'fixture',
+    fetch: async input => { requests.push(new URL(input).pathname); return new Response('{}', { status: 403 }) },
+  })
+  await expect(service.getInfo({ id })).rejects.toMatchObject({ code: 'api_http', httpStatus: 403 })
+  expect(requests).toEqual(['/aweme/v1/web/aweme/detail/'])
+})
+
+
+test('HTTP403 Argus denial does not refresh the visitor or request SSR', async () => {
+  let requests = 0
+  let visitors = 0
+  const service = new DouyinService({ visitor: { get: async () => { visitors++; return '' } }, sign: () => 'fixture',
+    fetch: async () => { requests++; return new Response('ArgusSecurityPlugin Uifid Not Found', { status: 403 }) },
+  })
+  await expect(service.getInfo({ id })).rejects.toMatchObject({ code: 'risk_control', httpStatus: 403 })
+  expect(requests).toBe(1)
+  expect(visitors).toBe(1)
+})
+
+test('HTTP429 never restarts visitor acquisition or switches to SSR after the HTTP read budget', async () => {
+  const requests = []
+  let visitors = 0
+  const service = new DouyinService({ visitor: { get: async () => { visitors++; return '' } }, sign: () => 'fixture',
+    fetch: async input => { requests.push(new URL(input).pathname); return new Response('{}', { status: 429 }) },
+  })
+  await expect(service.getInfo({ id })).rejects.toMatchObject({ code: 'api_http', httpStatus: 429 })
+  expect(requests.length).toBeLessThanOrEqual(3)
+  expect(requests.every(path => path === '/aweme/v1/web/aweme/detail/')).toBe(true)
+  expect(visitors).toBe(1)
+})

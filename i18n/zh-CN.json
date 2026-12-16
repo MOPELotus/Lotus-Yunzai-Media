@@ -1854,7 +1854,10 @@
     "services.subscriptions.scoped.subscribe_failed": "未能建立推送订阅，请稍后重试。",
     "services.subscriptions.scoped.updated": "已更新{platform}推送订阅：{name}（{uid}）。",
     "services.official-video.scoped.enabled": "已订阅本会话的官方视频推送。",
-    "services.official-video.scoped.removed": "已取消本会话的官方视频推送。"
+    "services.official-video.scoped.removed": "已取消本会话的官方视频推送。",
+    "services.douyin.api.private_filtered": "该作品为私密内容，无法读取。",
+    "services.douyin.api.source_restricted": "当前请求来源受限，无法读取该作品。",
+    "services.douyin.api.content_filtered": "平台已过滤当前作品，无法读取。"
   },
   "parameters": {
     "core.render.image.text_e929e6d826": {

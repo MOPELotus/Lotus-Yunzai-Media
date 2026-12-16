@@ -149,7 +149,8 @@ export class DouyinService {
         return normalizeDouyinWork(detail, { source: "web", expectedId: target.id })
       } catch (error) {
         signal?.throwIfAborted()
-        if ((error as { code?: string }).code === "unavailable" || Date.now() >= deadline) throw error
+        if (error instanceof DouyinError && (error.httpStatus === 403 || error.httpStatus === 429)) throw error
+        if (["unavailable", "source_restricted", "content_filtered"].includes((error as { code?: string }).code ?? "") || Date.now() >= deadline) throw error
         primaryError = error
         // HTTP reads already exhausted their internal network budget. Refresh
         // visitor state only for a business/session failure, not another 3 reads.

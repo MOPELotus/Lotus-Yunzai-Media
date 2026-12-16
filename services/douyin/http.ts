@@ -13,8 +13,10 @@ export interface RequestOptions {
 }
 
 export class DouyinError extends Error {
-  constructor(readonly code: string, message: string, options?: ErrorOptions) {
+  readonly httpStatus?: number
+  constructor(readonly code: string, message: string, options?: ErrorOptions & { httpStatus?: number }) {
     super(message, options)
+    this.httpStatus = options?.httpStatus
   }
 }
 

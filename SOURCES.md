@@ -14,3 +14,7 @@
 参考 ikenxuan/karin-plugin-kkk 提交 57b54a2ec9271dad03161056eaf20320afe59c35（上游 GPL-3.0 协议），独立适配抖音原比例静态封面优先及回退逻辑与 is_h265 编码判定，未接入 App 接口。
 
 参考 https://github.com/ikenxuan/karin-plugin-kkk/commit/3628146cf4b8686be826c78746ced5e205dd3735（GPL-3.0）。在现有小红书公开预览中新增三个精确域名：rednote.com、www.rednote.com、m.rednote.com；其余仍沿用原有页面同笔记校验、短链与公开访问限制。
+
+## TuneWeave 运行时
+
+本模块通过 MOPELotus/TuneWeave API v1 调用媒体服务，已核对正式发布 v1.1.0（https://github.com/MOPELotus/TuneWeave/releases/tag/v1.1.0）及本轮源代码 HEAD `6ec110e37dfe52197ff1e3da9657d323143c5b02`。本模块未复制 Rust 后端代码，托管服务按稳定发布清单更新，自建服务由部署方维护。

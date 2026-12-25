@@ -18,3 +18,11 @@
 ## TuneWeave 运行时
 
 本模块通过 MOPELotus/TuneWeave API v1 调用媒体服务，已核对正式发布 v1.1.0（https://github.com/MOPELotus/TuneWeave/releases/tag/v1.1.0）及本轮源代码 HEAD `6ec110e37dfe52197ff1e3da9657d323143c5b02`。本模块未复制 Rust 后端代码，托管服务按稳定发布清单更新，自建服务由部署方维护。
+
+### 2026-12-26 增量复核
+
+本次仅为已采用来源的增量复核，不代表全量采用：
+
+- **ikenxuan/karin-plugin-kkk**（GPL-3.0，参考范围：既有封面/编码及小红书域名）：复核 `745a11bc4d670892a34d2e3ca167282946c28373`..[`c05ee872`](https://github.com/ikenxuan/karin-plugin-kkk/commit/c05ee872b26a611e29528cb48245e2e8b4924281)（3 提交、27 文件），实质为 `scanSync` 二维码扫描返回字符串数组并取首个支持平台及文档/元数据变更；本模块无图片二维码扫描入口且原范围保持不变。
+- **Evil0ctal/Douyin_TikTok_Download_API**（Apache-2.0，参考范围：仅抖音混合图集解析字段回退，固定采用 `7355615f9aaaab9924c164e56083e6b03fa028f2`）：复核 `f8333fe68d088d99df334adf1153df94c632d892`..[`e3d6e218`](https://github.com/Evil0ctal/Douyin_TikTok_Download_API/commit/e3d6e2184d7d741772b512abaf0c0208d1af445c)（22 提交、76 文件），涵盖 TikTok URL/参数识别、登录提示、短链出口/超时、下载删除与风险规则字段；本模块无对应服务端或身份池，现有短链沿用注入 fetch（15 秒超时、有限跳转、释放响应体），未发现需适配的采用范围变化（未开展签名实现和诊断变更）。
+- **ikenxuan/amagi**（GPL-3.0，参考范围：仅既有抖音 `filter_detail` 分类）：复核 `3c01f032b04decb430ea81a1c3b5c22994c91639`..[`b7cef6e8`](https://github.com/ikenxuan/amagi/commit/b7cef6e8e53b725644c9723e05c8048ee1c41612)（4 提交、96 文件），主要为文档/ESM 说明及自托管 Express HTTP API 受限 CORS 与测试/发布配置；本模块不使用该服务或依赖，未见对应字段或行为改动。

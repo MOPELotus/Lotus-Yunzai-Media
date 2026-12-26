@@ -215,7 +215,7 @@ test("B 站桌面、手机与短链保留 TuneWeave 的明确分 P，错集不�
     expect(service.extractTarget("分享（" + link + "?p=2）")).toBe(link + "?p=2")
     const config = { duration_limit_seconds: 15, multi_page_policy: "zip" }
     const plan = await service.buildDownloadPlan(link + "?p=2", config, signal)
-    expect(plan).toMatchObject({ ok: true, info: { url: link + "?p=2", cid: "102", duration: 10, title: "合成稿件 · P2 片段 2" }, })
+    expect(plan).toMatchObject({ ok: true, info: { url: link + "?p=2", cid: "102", duration: 10, title: "合成稿件 · P2" }, })
     expect(plan.pages.map(({ page, cid }) => [page, cid])).toEqual([[2, "102"]])
     await expect(service.downloadWithTuneWeave(plan, { ...config, tools_path: "data/tools/bin" }, workDir, { signal })).rejects.toThrow("所选分 P")
     expect(calls.at(-1).searchParams.get("part")).toBe("cid:102")

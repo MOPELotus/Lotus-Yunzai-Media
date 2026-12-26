@@ -468,7 +468,7 @@ export class BilibiliService {
     return {
       type: "video",
       ref: data.ref,
-      title: selected?.part ? `${stripHtml(data.title)} · P${selected.page} ${selected.part}` : stripHtml(data.title),
+      title: parsedPages.length > 1 ? `${stripHtml(data.title)} · P${selected?.page ?? 1}` : stripHtml(data.title),
       bvid,
       aid: ext.aid || target.aid,
       url: `https://www.bilibili.com/video/${bvid || "av" + target.aid}${selected ? "?p=" + selected.page : ""}`,

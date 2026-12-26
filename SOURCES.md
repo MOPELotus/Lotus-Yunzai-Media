@@ -41,3 +41,6 @@
 
 
 参考复核：karin-plugin-kkk（GPL-3.0，c05ee872b26a611e29528cb48245e2e8b4924281..ee162958b016b66abee780808f079a29fbf68079）新增 QQBot 引用图片缓存 QR 扫描，因本模块暂无图片 QR 读取入口，本轮不接入；amagi（GPL-3.0，b7cef6e8e53b725644c9723e05c8048ee1c41612..fe738c077e835a2f034f7a6d8593658956aba52e）仅控制台 UI 与测试线程变更，既有 filter_detail 分类代码未变。
+
+
+本项为本地 B 站解析字段透传修复，仅在 BilibiliService 归一化及 B 站 renderInfo 中保留并传递 TuneWeave 既有 API 已公开的 UP 主头像字段（video.creators.avatar_url），直接沿用现有 Miao 图文卡公用布局与原有许可。改动未复制任何新的外部代码或素材，未修改下载或登录逻辑，也未引入新模型、新认证或额外 UP 主页头像抓取接口。

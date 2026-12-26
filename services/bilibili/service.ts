@@ -27,7 +27,7 @@ interface TuneWeaveVideo {
   title?: string
   description?: string
   cover_url?: string
-  creators?: { name: string; ref?: string; resource_ref?: string }[]
+  creators?: { name: string; ref?: string; resource_ref?: string; avatar_url?: string | null }[]
   duration_ms?: number
   published_at?: string
   play_count?: number
@@ -154,6 +154,7 @@ interface VideoInfo extends VideoPreview {
   ref: string
   url: string
   cover: string
+  avatar?: string
   owner: string
   aid?: string | number
   cid?: string | number
@@ -462,6 +463,8 @@ export class BilibiliService {
     if (target.page !== undefined && !selected) throw new Error($t("services.bilibili.service.text_4cceb5bed8"))
     const description = stripHtml(data.description)
     const ownerRef = data.creators?.[0]?.ref ?? data.creators?.[0]?.resource_ref
+    const ownerAvatar = data.creators?.[0]?.avatar_url
+    const avatar = typeof ownerAvatar === "string" ? normalizeBiliImage(ownerAvatar) : ""
     return {
       type: "video",
       ref: data.ref,
@@ -470,6 +473,7 @@ export class BilibiliService {
       aid: ext.aid || target.aid,
       url: `https://www.bilibili.com/video/${bvid || "av" + target.aid}${selected ? "?p=" + selected.page : ""}`,
       cover: normalizeBiliImage(data.cover_url || ""),
+      ...(avatar && { avatar }),
       owner: data.creators?.map(c => c.name).join(" / ") || "",
       ownerId: typeof ownerRef === "string" ? /^bilibili:user:([1-9]\d*)$/u.exec(ownerRef)?.[1] : undefined,
       duration: selected?.duration ?? Number(data.duration_ms || 0) / 1000,

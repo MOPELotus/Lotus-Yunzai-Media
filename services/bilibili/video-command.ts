@@ -401,7 +401,7 @@ export function createBilibiliVideoCommands({ signal, mediaRuntime, fetch, setti
       desc: info.desc, userId: context.user_id,
       ...(info.type === "live" ? {
         id: `直播间 ${info.roomId}`, liveStatus: info.liveStatus, online: info.online, stat: {},
-      } : { id: info.bvid, duration: info.duration, stat: info.stat || {} }),
+      } : { id: info.bvid, duration: info.duration, stat: info.stat || {}, ...(info.avatar && { avatar: info.avatar }) }),
     }, { saveId: `media-bilibili-${context.user_id || "user"}` }).catch(error => {
       console.warn($t("services.bilibili.video-command.text_3e0a85193a") + error.message)
     })

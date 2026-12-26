@@ -6,6 +6,7 @@ const $t = createTextTranslator("media", messageCatalog.messages);
 import type { MessageFallbackContext } from "../../../../../lib/commands.ts"
 import { clearWeiboLogin, readWeiboLogin, type SubscriptionSession } from "../session.ts"
 import type { GetSubscriptionRedis, SubscriptionRedis } from "../types.ts"
+import { captureWeiboLogout } from "./logout.ts"
 
 type LoginRequest = (url: URL, options?: RequestInit) => Promise<Response>
 type StoredLogin = NonNullable<Awaited<ReturnType<typeof readWeiboLogin>>>
@@ -26,6 +27,8 @@ interface WeiboLoginOptions {
 const base = "https://m.weibo.cn"
 const show = /^[#/]\s*我的(?:微博|weibo)登录$/iu
 const remove = /^[#/]\s*(?:取消|删除|del)(?:微博|weibo)登录$/iu
+const revoke = /^[#/]\s*注销(?:微博|weibo)服务端登录(?:\s+确认\s+([1-9]\d{0,20}))?$/iu
+const revokePrefix = /^[#/]\s*注销(?:微博|weibo)服务端登录/iu
 const tokenValue = /^[A-Za-z0-9_.%+=/-]{1,4096}$/u
 
 function userId(value: unknown) {
@@ -97,7 +100,8 @@ export function weiboSubscriptionLogin({ getRedis, session, owner, signal, fetch
     const input = message.trim()
     const showing = show.test(input)
     const removing = remove.test(input)
-    if (!showing && !removing) return
+    const revoking = revoke.exec(input)
+    if (!showing && !removing && !revoking && !revokePrefix.test(input)) return
     if (context.isDelegated || !owner(context)) return $t("services.subscriptions.weibo.login.text_d9c6e45055")
     const privateSignal = protocolBusinessSession(context)?.signal ?? context.privateCredentialSignal
     if (context.message_type !== "private" || !privateSignal) return $t("services.subscriptions.weibo.login.text_085e77f43d")
@@ -107,6 +111,26 @@ export function weiboSubscriptionLogin({ getRedis, session, owner, signal, fetch
     try {
       active.throwIfAborted()
       if (showing) return await status(redis, active)
+      if (revokePrefix.test(input)) {
+        if (!revoking) return $t("services.subscriptions.weibo.login.revokeUsage")
+        const url = new URL("/api/config", base)
+        const state = await readWeiboLogin(redis, url)
+        if (!state) return $t("services.subscriptions.weibo.login.text_746642a82f")
+        const checked = await get(request, session, state, url, active)
+        if (checked.expired || checked.data?.data?.login === false) return $t("services.subscriptions.weibo.login.text_6281d77c48")
+        const uid = userId(checked.data?.data?.uid)
+        if (checked.data?.data?.login !== true || !uid) return $t("services.subscriptions.weibo.login.text_a0ec373a6c")
+        if (!revoking[1]) return $t("services.subscriptions.weibo.login.revokePrompt", { uid })
+        if (revoking[1] !== uid) return $t("services.subscriptions.weibo.login.revokeIdentityMismatch")
+        const snapshot = await captureWeiboLogout(redis, state.proof, state.fields)
+        if (!snapshot || !await snapshot.unchanged()) return $t("services.subscriptions.weibo.login.text_246387c5fa")
+        active.throwIfAborted()
+        let confirmed = false
+        try { confirmed = await snapshot.revoke(request, active) } catch { active.throwIfAborted() }
+        active.throwIfAborted()
+        if (!confirmed) return $t("services.subscriptions.weibo.login.revokeUnconfirmed")
+        return $t(await snapshot.clear() ? "services.subscriptions.weibo.login.revokeConfirmed" : "services.subscriptions.weibo.login.revokeLocalChanged")
+      }
       const result = await clearWeiboLogin(redis)
       if (result === "cleared") return $t("services.subscriptions.weibo.login.text_4f0c44b562")
       if (result === "absent") return $t("services.subscriptions.weibo.login.text_746642a82f")

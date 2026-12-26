@@ -1857,7 +1857,13 @@
     "services.official-video.scoped.removed": "已取消本会话的官方视频推送。",
     "services.douyin.api.private_filtered": "该作品为私密内容，无法读取。",
     "services.douyin.api.source_restricted": "当前请求来源受限，无法读取该作品。",
-    "services.douyin.api.content_filtered": "平台已过滤当前作品，无法读取。"
+    "services.douyin.api.content_filtered": "平台已过滤当前作品，无法读取。",
+    "services.subscriptions.weibo.login.revokePrompt": "当前微博 UID：{uid}\n如需注销，请本人在好友私聊发送：\n#注销微博服务端登录 确认 {uid}\n确认后将退出服务端登录，并清除对应的本机登录会话。",
+    "services.subscriptions.weibo.login.revokeUsage": "指令格式有误，请查看帮助文档：https://www.lotusshared.cn/yunzai/",
+    "services.subscriptions.weibo.login.revokeConfirmed": "服务端退出已确认，对应的本机登录会话已清除。",
+    "services.subscriptions.weibo.login.revokeUnconfirmed": "未确认微博服务端已退出，本机 Cookie 已保留。请稍后重新查询登录状态或重试。",
+    "services.subscriptions.weibo.login.revokeIdentityMismatch": "当前登录账号与待确认的 UID 不一致，已取消注销。请重新执行 #注销微博服务端登录 查询。",
+    "services.subscriptions.weibo.login.revokeLocalChanged": "原服务端退出已确认，但检测到本机登录会话已变化，当前新会话已保留。"
   },
   "parameters": {
     "core.render.image.text_e929e6d826": {
@@ -2515,6 +2521,9 @@
       "platform": "订阅来源平台名称",
       "name": "已核实的订阅作者名称",
       "uid": "订阅作者的平台用户编号"
+    },
+    "services.subscriptions.weibo.login.revokePrompt": {
+      "uid": "UID"
     }
   }
 }

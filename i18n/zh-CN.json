@@ -419,6 +419,10 @@
     "services.official-video.scoped": {
       "description": "QQBot 当前会话的官方视频推送订阅与取消回执",
       "source": "plugins/media/services/official-video/scoped.ts"
+    },
+    "services.music.catalog": {
+      "description": "音乐目录元数据（纯文字）",
+      "source": "plugins/media/services/music/catalog-command.ts"
     }
   },
   "messages": {
@@ -1863,7 +1867,29 @@
     "services.subscriptions.weibo.login.revokeConfirmed": "服务端退出已确认，对应的本机登录会话已清除。",
     "services.subscriptions.weibo.login.revokeUnconfirmed": "未确认微博服务端已退出，本机 Cookie 已保留。请稍后重新查询登录状态或重试。",
     "services.subscriptions.weibo.login.revokeIdentityMismatch": "当前登录账号与待确认的 UID 不一致，已取消注销。请重新执行 #注销微博服务端登录 查询。",
-    "services.subscriptions.weibo.login.revokeLocalChanged": "原服务端退出已确认，但检测到本机登录会话已变化，当前新会话已保留。"
+    "services.subscriptions.weibo.login.revokeLocalChanged": "原服务端退出已确认，但检测到本机登录会话已变化，当前新会话已保留。",
+    "services.music.catalog.privateRequired": "仅网易云历史功能需要本人授权的好友私聊并绑定账号，其余目录功能支持公开查询。",
+    "services.music.catalog.historyTitle": "网易云历史日推（{date}）",
+    "services.music.catalog.datesTitle": "网易云历史日推可用日期",
+    "services.music.catalog.artistsTitle": "歌手搜索结果",
+    "services.music.catalog.tracksTitle": "歌手歌曲目录（{ref}）",
+    "services.music.catalog.albumsTitle": "歌手专辑目录（{ref}）",
+    "services.music.catalog.empty": "未查询到相关元数据。",
+    "services.music.catalog.noSession": "当前没有可用的分页会话，请先发起查询。",
+    "services.music.catalog.noNext": "已经是最后一页。",
+    "services.music.catalog.noPrevious": "已经是第一页。",
+    "services.music.catalog.invalidDate": "日期格式无效，请使用 YYYY-MM-DD 格式。",
+    "services.music.catalog.dateUnavailable": "该日期的历史日推不可用。",
+    "services.music.catalog.invalidInput": "参数格式有误，请查看帮助文档：https://www.lotusshared.cn/yunzai/",
+    "services.music.catalog.invalidResult": "上游返回结果异常，暂无法展示目录信息。",
+    "services.music.catalog.bindingChanged": "当前账号绑定状态已变化，请重新查询。",
+    "services.music.catalog.unsupportedOrder": "当前平台或目录暂不支持该排序方式。",
+    "services.music.catalog.unsupportedFilter": "当前平台或目录暂不支持该筛选条件（专辑类型筛选仅支持 QQ 专辑 0/1/11）。",
+    "services.music.catalog.page": "第 {page} 页",
+    "services.music.catalog.nextHintHistory": "发送 #历史日推下一页 或 #历史日推上一页 翻页。",
+    "services.music.catalog.nextHintArtist": "发送 #歌手目录下一页 或 #歌手目录上一页 翻页。",
+    "services.music.catalog.historyUsage": "https://www.lotusshared.cn/yunzai/",
+    "services.music.catalog.artistUsage": "https://www.lotusshared.cn/yunzai/"
   },
   "parameters": {
     "core.render.image.text_e929e6d826": {
@@ -2524,6 +2550,18 @@
     },
     "services.subscriptions.weibo.login.revokePrompt": {
       "uid": "UID"
+    },
+    "services.music.catalog.historyTitle": {
+      "date": "date"
+    },
+    "services.music.catalog.tracksTitle": {
+      "ref": "ref"
+    },
+    "services.music.catalog.albumsTitle": {
+      "ref": "ref"
+    },
+    "services.music.catalog.page": {
+      "page": "page"
     }
   }
 }

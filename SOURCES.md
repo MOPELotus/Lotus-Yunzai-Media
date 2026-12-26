@@ -31,3 +31,10 @@
 
 - [snowtafir/yuki-plugin](https://github.com/snowtafir/yuki-plugin/tree/efe622d7578edcaacbfe3b3edfa69ad21445726c)（固定提交 `efe622d7578edcaacbfe3b3edfa69ad21445726c`，MIT 许可，详见 `LICENSES/yuki-plugin.txt`）。
 - 本仓未直接复制其实现，而是独立适配 `GET https://login.sina.com.cn/sso/logout.php?entry=miniblog&r=` 及有限同服务域重定向（仅发送匹配域/路径的原 Cookie，不执行页面脚本），随后使用退出前原 Cookie 请求 `GET https://m.weibo.cn/api/config`，仅以 `data.login === false` 确认远端退出。
+
+### TuneWeave API v1（音乐目录与网易云历史日推）
+
+- **来源及许可**：上游项目为 [MOPELotus/TuneWeave](https://github.com/MOPELotus/TuneWeave)，源码 LICENSE 为 MIT OR Apache-2.0 双许可；未复制上游 Rust 代码，本模块仅做 HTTP 调用，无新增素材。
+- **固定 SHA 与参考契约**：初见 history 提交为 [e837efdd140e5b100c70194cef5f9b4e9098c8e7](https://github.com/MOPELotus/TuneWeave/tree/e837efdd140e5b100c70194cef5f9b4e9098c8e7)；已核对目录与筛选提交为 [6ec110e37dfe52197ff1e3da9657d323143c5b02](https://github.com/MOPELotus/TuneWeave/tree/6ec110e37dfe52197ff1e3da9657d323143c5b02)（v1.1.0）；参考契约位于 `docs/api-v1.md` 第 382-392、945-947、993-995 行。
+- **采用 HTTP 接口**：仅调用 `GET /v1/search?type=artist`、`GET /v1/artists/{ref}/tracks`、`GET /v1/artists/{ref}/albums`、`GET /v1/recommendations/tracks/history/dates`、`GET /v1/recommendations/tracks/history`；历史接口需传 `platform=netease` 与 `account=<alias>`，QQ 专辑 `album_type` 支持 `0`（录音室）、`1`（现场）、`11`（EP）。
+- **验证边界**：本轮验证在托管 v1.1.0 下完成，网易云、QQ、酷狗、酷我、咪咕歌手歌曲与专辑匿名元数据读取成功；汽水搜索返回 `upstream_error` 导致目录未实读；历史日推仅使用 fixture 验证，本轮未读生产历史；未获取音频与封面。

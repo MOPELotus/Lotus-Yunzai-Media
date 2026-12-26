@@ -20,6 +20,7 @@ import { downloadMedia } from "../media/download.ts"
 import { createMediaTask, releaseMediaTask } from "../media/tasks.ts"
 import { TuneWeaveService } from "../tuneweave/service.ts"
 import { cloudHelp, createCloudCommands } from "./cloud-command.ts"
+import { createMusicCatalogCommands } from "./catalog-command.ts"
 import { episodeSelectionFromTrack, neteaseEpisodePage, type VoiceSearchSelection } from "./episode.ts"
 import { readPartnerLog, partnerLogNodes } from "./partner-log.ts"
 import { NeteasePartnerTask, type PartnerConfig, type PartnerReport } from "./partner-task.ts"
@@ -214,6 +215,8 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   const activeLogins = new Map<string, ScanSession>()
   const stopped = new AbortController()
   const moduleSignal = signal ? AbortSignal.any([signal, stopped.signal]) : stopped.signal
+  const catalog = createMusicCatalogCommands({ signal: moduleSignal, ownerSignal: credentialScope, owner: musicOwner,
+    open: async () => (await openMusic()).api })
   const cloud = createCloudCommands({ signal: moduleSignal, ownerSignal: credentialScope, open: async () => (await openMusic()).api,
     sendVoice, accountBusy: () => activeLogins.has("netease") })
   let partnerJob: PartnerJob | undefined
@@ -913,6 +916,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
 
   const fallback: MessageFallback = async (message, context) => {
     if (mediaBusinessSignal(context, moduleSignal).aborted) return
+    if (catalog.matches(message)) return catalog.handle(message, context)
     if (cloud.matches(message)) return cloud.handle(message, context)
     const key = musicSessionKey(context)
     const personal = personalAction(message)
@@ -1085,6 +1089,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
   return {
     fallback,
     features(context: Context) {
+      if (catalog.matches(context.normalizedMessage)) return featureNames
       if (cloud.matches(context.normalizedMessage)) return featureNames
       if (personalAction(context.normalizedMessage)) return featureNames
       const key = musicSessionKey(context)
@@ -1101,6 +1106,7 @@ export function createMusicCommands({ signal, mediaRuntime, openMusic = defaultO
     renderPartner: renderPartnerReport,
     async dispose() {
       stopped.abort()
+      catalog.dispose()
       cancelRecovery?.()
       clearInterval(timer)
       pendingSearches.clear()

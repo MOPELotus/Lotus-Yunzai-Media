@@ -17,7 +17,7 @@
 
 ## TuneWeave 运行时
 
-本模块通过 MOPELotus/TuneWeave API v1 调用媒体服务，已核对正式发布 v1.1.0（https://github.com/MOPELotus/TuneWeave/releases/tag/v1.1.0）及本轮源代码 HEAD `6ec110e37dfe52197ff1e3da9657d323143c5b02`。本模块未复制 Rust 后端代码，托管服务按稳定发布清单更新，自建服务由部署方维护。
+来源说明：MOPELotus/TuneWeave（MIT OR Apache-2.0，API v1）已发布 v1.1.0，本轮固定源码 6d7df9da27fff91de9cff4d7b460237afe5db07f 修复咪咕专辑/歌单封面优先最大可用图（非新正式版本，不声称已部署生产）。Bun 模块仅调用服务，不复制 Rust 代码或音乐内容；支持源码构建的托管平台按固定 revision、源码摘要、构建收据与二进制 hash 核验，自建服务由部署方自行更新。
 
 ### 2026-12-26 增量复核
 
@@ -38,3 +38,6 @@
 - **固定 SHA 与参考契约**：初见 history 提交为 [e837efdd140e5b100c70194cef5f9b4e9098c8e7](https://github.com/MOPELotus/TuneWeave/tree/e837efdd140e5b100c70194cef5f9b4e9098c8e7)；已核对目录与筛选提交为 [6ec110e37dfe52197ff1e3da9657d323143c5b02](https://github.com/MOPELotus/TuneWeave/tree/6ec110e37dfe52197ff1e3da9657d323143c5b02)（v1.1.0）；参考契约位于 `docs/api-v1.md` 第 382-392、945-947、993-995 行。
 - **采用 HTTP 接口**：仅调用 `GET /v1/search?type=artist`、`GET /v1/artists/{ref}/tracks`、`GET /v1/artists/{ref}/albums`、`GET /v1/recommendations/tracks/history/dates`、`GET /v1/recommendations/tracks/history`；历史接口需传 `platform=netease` 与 `account=<alias>`，QQ 专辑 `album_type` 支持 `0`（录音室）、`1`（现场）、`11`（EP）。
 - **验证边界**：本轮验证在托管 v1.1.0 下完成，网易云、QQ、酷狗、酷我、咪咕歌手歌曲与专辑匿名元数据读取成功；汽水搜索返回 `upstream_error` 导致目录未实读；历史日推仅使用 fixture 验证，本轮未读生产历史；未获取音频与封面。
+
+
+参考复核：karin-plugin-kkk（GPL-3.0，c05ee872b26a611e29528cb48245e2e8b4924281..ee162958b016b66abee780808f079a29fbf68079）新增 QQBot 引用图片缓存 QR 扫描，因本模块暂无图片 QR 读取入口，本轮不接入；amagi（GPL-3.0，b7cef6e8e53b725644c9723e05c8048ee1c41612..fe738c077e835a2f034f7a6d8593658956aba52e）仅控制台 UI 与测试线程变更，既有 filter_detail 分类代码未变。

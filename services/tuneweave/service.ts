@@ -4,6 +4,7 @@ const $t = createTextTranslator("media", messageCatalog.messages);
 import { detectNativeCpu, nativeCpuFingerprint, type NativeCpu } from "../../../../lib/native-cpu.ts"
 import { nativeRoute } from "../../../../lib/native-policy.ts"
 import { buildNativeArtifact, nativeBuildCacheRoot, nativeSourceMode, rememberNativeSourceMode, unsupportedNativeSource } from "../../../../lib/native-build.ts"
+import { nativeSourcePin, nativeSourceReceiptMatches, readNativeBuildReceipt } from "../../../../lib/native-source-pins.ts"
 import { withoutReadRetries, withReadRetries } from "@lotus-yunzai/http"
 import { ReleaseHttpError, retryReleaseRequest, temporaryReleaseFailure, releaseFailure } from "../release-network.ts"
 import { emitTaskProgress, responseBytes, type TaskProgressHandler } from "../progress.ts"
@@ -439,14 +440,16 @@ export class TuneWeaveService {
   async verifyInstalled(manifest: TuneWeaveManifest, signal?: AbortSignal, onTaskProgress?: TaskProgressHandler) {
     try { await fs.access(this.executable) } catch (error) { if (errorCode(error) === "ENOENT") return false; throw error }
     const cpu = await this.nativeCpu()
+    const sourcePin = nativeSourcePin("tuneweave", manifest.version, cpu)
     const sourceMode = await nativeSourceMode(this.nativeCacheRoot, "tuneweave", cpu)
-    const route = nativeRoute("tuneweave", cpu, { sourceMode, version: manifest.version })
+    const route = sourcePin ? "source" : nativeRoute("tuneweave", cpu, { sourceMode, version: manifest.version })
     if (route === "blocked") throw unsupportedNativeSource("tuneweave", cpu)
-    if (!sourceMode && route === "source") return false
-    const source = sourceMode ? await fs.readFile(path.join(this.nativeCacheRoot, "modes", `tuneweave-${nativeCpuFingerprint(cpu)}-installed.json`), "utf8")
+    if (!sourcePin && !sourceMode && route === "source") return false
+    const source = sourcePin || sourceMode ? await fs.readFile(path.join(this.nativeCacheRoot, "modes", `tuneweave-${nativeCpuFingerprint(cpu)}-installed.json`), "utf8")
       .then(text => JSON.parse(text)).catch(() => undefined) : undefined
-    if (sourceMode && (source?.version !== manifest.version || !/^[a-f0-9]{64}$/u.test(source?.sha256 ?? ""))) return false
-    const expected = sourceMode ? source.sha256 : await this.releaseChecksum(manifest, signal, onTaskProgress), hash = crypto.createHash("sha256")
+    if (sourcePin ? !nativeSourceReceiptMatches(source, { component: "tuneweave", version: manifest.version, cpu, sourcePin })
+      : sourceMode && (source?.version !== manifest.version || !/^[a-f0-9]{64}$/u.test(source?.sha256 ?? ""))) return false
+    const expected = sourcePin || sourceMode ? source.sha256 : await this.releaseChecksum(manifest, signal, onTaskProgress), hash = crypto.createHash("sha256")
     const total = (await fs.stat(this.executable)).size
     let completed = 0
     const report = () => emitTaskProgress(onTaskProgress, { stage: "tuneweave-verify", message: $t("services.tuneweave.service.text_38ba82b6d0"), completed, total, unit: "bytes" })
@@ -460,13 +463,18 @@ export class TuneWeaveService {
     manifest ||= await this.releaseManifest(signal, onTaskProgress)
     requireCompatibleManifest(manifest)
     const cpu = await this.nativeCpu()
-    const route = nativeRoute("tuneweave", cpu, { sourceMode: await nativeSourceMode(this.nativeCacheRoot, "tuneweave", cpu), version: manifest.version })
+    const sourcePin = nativeSourcePin("tuneweave", manifest.version, cpu)
+    const ordinaryRoute = nativeRoute("tuneweave", cpu, { sourceMode: await nativeSourceMode(this.nativeCacheRoot, "tuneweave", cpu), version: manifest.version })
+    const route = sourcePin ? "source" : ordinaryRoute
     if (route === "blocked") throw unsupportedNativeSource("tuneweave", cpu)
     if (route === "source") {
-      await rememberNativeSourceMode(this.nativeCacheRoot, "tuneweave", cpu)
+      if (!sourcePin || ordinaryRoute === "source") await rememberNativeSourceMode(this.nativeCacheRoot, "tuneweave", cpu)
       const built = await this.buildNative({ component: "tuneweave", version: manifest.version, cpu,
-        cacheRoot: this.nativeCacheRoot, signal, progress: message => emitTaskProgress(onTaskProgress, { stage: "tuneweave-native-build", message }) })
+        cacheRoot: this.nativeCacheRoot, signal, ...(sourcePin && { sourcePin }),
+        progress: message => emitTaskProgress(onTaskProgress, { stage: "tuneweave-native-build", message }) })
       signal?.throwIfAborted()
+      const buildReceipt = sourcePin && await readNativeBuildReceipt(built, { component: "tuneweave", version: manifest.version, cpu, sourcePin })
+      if (sourcePin && !buildReceipt) throw new Error($t("services.tuneweave.service.text_4cd0ffedb7"))
       await fs.mkdir(path.dirname(this.executable), { recursive: true })
       const file = `${this.executable}.download-${crypto.randomUUID()}`
       let complete = false
@@ -477,7 +485,10 @@ export class TuneWeaveService {
         const receipt = path.join(this.nativeCacheRoot, "modes", `tuneweave-${nativeCpuFingerprint(cpu)}-installed.json`)
         const temporary = receipt + ".part-" + crypto.randomUUID()
         try {
-          await fs.writeFile(temporary, JSON.stringify({ version: manifest.version, sha256: crypto.createHash("sha256").update(await fs.readFile(file)).digest("hex") }), { mode: 0o600 })
+          const sha256 = crypto.createHash("sha256").update(await fs.readFile(file)).digest("hex")
+          if (buildReceipt && buildReceipt.sha256 !== sha256) throw new Error($t("services.tuneweave.service.text_4cd0ffedb7"))
+          await fs.mkdir(path.dirname(receipt), { recursive: true, mode: 0o700 })
+          await fs.writeFile(temporary, JSON.stringify(buildReceipt || { version: manifest.version, sha256 }), { mode: 0o600 })
           await fs.rename(temporary, receipt)
         } finally { await fs.rm(temporary, { force: true }) }
         complete = true

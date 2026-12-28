@@ -18,6 +18,28 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 const config = douyin => ({ douyin: { enable: true, ...douyin }, permissions: {} })
 const peer = overrides => ({ message_type: "private", self_id: 9, user_id: 42, reply: async () => true, ...overrides })
 
+test("explicit work notices and IP survive both card delivery and a rendering failure", async () => {
+  for (const failRender of [false,true]) {
+    const service = new DouyinService({fetch:async () => {throw Error("Unexpected network")}})
+    service.getInfo = async () => normalizeDouyinWork({aweme_id:id,images:[{url_list:[cover]}],
+      ip_attribution:"浙江",is_aigc_media:true,risk_infos:{warn:true,content:"作者声明：仅供娱乐"}})
+    const models=[], replies=[]
+    const commands=createDouyinCommands({}, {makeService:()=>service,
+      loadConfig:async()=>config({download:{enable:false}}),
+      render:async(template,data)=>{models.push([template,data]);if(failRender)throw Error("Render fixture");return png}})
+    try {
+      expect(await commands.fallback(archive,peer({reply:async value=>{replies.push(value);return true}}))).toEqual([])
+      expect(models[0]).toMatchObject(["douyin-info",{publication:{ipAttribution:"浙江"},
+        notices:["作品含AI生成内容","作者声明：仅供娱乐"]}])
+      if(failRender){
+        expect(replies[0]).toContain("IP属地：浙江")
+        expect(replies[0]).toContain("作品含AI生成内容")
+        expect(replies[0]).toContain("作者声明：仅供娱乐")
+      }else expect(replies[0]).toMatchObject({type:"image",file:png})
+    }finally{await commands.dispose()}
+  }
+})
+
 test("抖音分享只提取实际作品或短链，并核实短链落点", async () => {
   const outside = "https://example.test/?target=" + archive
   expect(extractDouyinTarget(outside)).toBe("")

@@ -116,6 +116,12 @@ export interface AwemeDetail {
   video?: WireVideo
   duration?: unknown
   create_time?: unknown
+  is_aigc_media?: unknown
+  risk_infos?: unknown
+  ip_attribution?: unknown
+  ip_location?: unknown
+  city?: unknown
+  region?: unknown
   preview_title?: string
   item_title?: string
   desc?: string
@@ -177,6 +183,44 @@ function plainText(value: unknown) {
   $("script,style").remove()
   $("br").replaceWith("\n")
   return $.text().trim()
+}
+
+export interface DouyinPublication {
+  raw: {
+    ip_attribution?: string | null
+    ip_location?: string | null
+    city?: string | number | null
+    region?: string | null
+  }
+  ipAttribution?: string
+}
+
+function workPublication(detail: AwemeDetail): DouyinPublication {
+  const raw: DouyinPublication["raw"] = {}
+  for (const key of ["ip_attribution", "ip_location", "region"] as const) {
+    const value = detail[key]
+    if (Object.hasOwn(detail, key) && (typeof value === "string" || value === null)) raw[key] = value
+  }
+  const city = detail.city
+  if (Object.hasOwn(detail, "city") && (typeof city === "string" || city === null ||
+      (typeof city === "number" && Number.isSafeInteger(city) && city >= 0))) raw.city = city
+  const ip = typeof raw.ip_attribution === "string" && raw.ip_attribution.length <= 128
+    ? plainText(raw.ip_attribution).replace(/^\s*IP\s*属地[：:]?\s*/iu, "").trim() : ""
+  return { raw, ipAttribution: ip || undefined }
+}
+
+function workNotices(detail: AwemeDetail): string[] {
+  const notices: string[] = []
+  if (Object.hasOwn(detail, "is_aigc_media") && detail.is_aigc_media === true) {
+    notices.push($t("services.douyin.model.work_ai_notice"))
+  }
+  const risk = Object.hasOwn(detail, "risk_infos") && isObject(detail.risk_infos) ? detail.risk_infos : undefined
+  if (risk && Object.hasOwn(risk, "warn") && Object.hasOwn(risk, "content") &&
+      risk.warn === true && typeof risk.content === "string" && risk.content.length <= 512) {
+    const notice = plainText(risk.content)
+    if (notice && !notices.some(value => value.replace(/\s+/gu, "") === notice.replace(/\s+/gu, ""))) notices.push(notice)
+  }
+  return [...new Set(notices)]
 }
 
 function qualityLabel(entry: WireVariant) {
@@ -359,6 +403,7 @@ export function normalizeDouyinWork(detail: AwemeDetail, { source = "web", expec
     cover: article?.cover || videoCover(detail.video) || staticImageUrls(...media.map(item => item.urls))[0] || "",
     url: `https://www.douyin.com/${isArticle ? "article" : images.length ? "note" : "video"}/${id}`,
     createdAt, duration: (positive(detail.video?.duration || detail.duration) || 0) / 1000,
+    publication: workPublication(detail), notices: workNotices(detail),
     stat: { like: count(statistics.digg_count), reply: count(statistics.comment_count), favorite: count(statistics.collect_count), share: count(statistics.share_count), view: count(statistics.play_count) },
     music: detail.music ? { id: String(detail.music.id || ""), title: detail.music.title || "", author: [detail.music.original_musician_display_name, detail.music.owner_nickname, detail.music.author].map(plainText).find(Boolean) || "", urls: mediaUrls(detail.music.play_url), cover: staticImageUrls(detail.music.cover_large)[0] } : undefined,
     collection: detail.mix_info ? { id: String(detail.mix_info.mix_id || ""), title: detail.mix_info.mix_name || "" } : undefined,

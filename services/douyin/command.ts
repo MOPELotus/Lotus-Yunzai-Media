@@ -105,7 +105,9 @@ export function createDouyinCommands({ signal: lifecycle, mediaRuntime }: Servic
       if (showInfo) {
         await replyImage(reply, active, maxBytes, renderScale => render("douyin-info", {
           ...info, avatar: info.author?.avatar, userId: context.user_id,
-        }, { saveId, renderScale }), $t("services.douyin.command.text_c96c42d43f", { "title": info.title, "value2": info.owner || $t("services.douyin.command.text_4d8c1c5b42"), "url": info.url }))
+        }, { saveId, renderScale }), [$t("services.douyin.command.text_c96c42d43f", { "title": info.title, "value2": info.owner || $t("services.douyin.command.text_4d8c1c5b42"), "url": info.url }),
+          ...(info.publication?.ipAttribution ? [$t("services.douyin.command.work_ip", {value:info.publication.ipAttribution})] : []),
+          ...(info.notices||[])].join("\n"))
         for (const [index, page] of articlePages(info.article).entries()) {
           if (active.aborted) return
           await replyImage(reply, active, maxBytes, renderScale => render("article", {

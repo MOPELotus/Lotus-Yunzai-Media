@@ -12,3 +12,5 @@
 本改动局部参考 karin-plugin-kkk（GPL-3.0）固定提交 a3d783ea2a3eef8068cb0aa706bf20d7297b44de，仅在 Lotus-Yunzai 现有抖音作品解析范围内适配配乐作者取值逻辑（按原音乐人显示名、拥有者昵称、author 顺序取首个有效非空纯文本，缺少账号时不请求用户主页），不引入独立音乐海报，同时保持原许可协议与素材来源；该记录仅说明针对上述固定提交的局部采用，不涉及整仓同步，亦不代表生产环境已部署。
 
 ikenxuan/amagi@a46b21f9323d1523ce1af4a9c4ade1f8279aba78 (GPL-3.0，许可证已核)：仅作行为与公开字段参考，适配到本项目既有 Bun/TS 实现，未引入上游源码或依赖。参考其抖音 Web 响应 filter_detail.filter_reason 的三类过滤分类逻辑（private_filter/status_self_see 为私密，base_charge_limit_source 为请求来源限制，其余非空字符串为内容过滤）；命中上述三类过滤后停止本次解析，HTTP 403/429 在耗尽原有网络重试预算后同样不再刷新游客或转其他详情来源，且不引入 App 或签名服务，不将请求来源限制误称私密。
+
+参考 https://github.com/ikenxuan/karin-plugin-kkk 固定提交 40f7e2d334a25f5920e598fa1b72a48c127f3de2（GPL-3.0 许可已由既有 SOURCES 保留）。仅作行为与公开作品字段参考，独立适配 Lotus-Yunzai 既有 Bun/TS 作品信息卡与文字回退，未复制上游代码或引入新依赖；仅对现有结果进行字段补全（不涉及独立原声入口）：当 is_aigc_media === true 时显示 AI 提示；当 risk_infos.warn === true 且 content 字符串长度不超过 512 时保留纯文本声明；当作品 ip_attribution 为可靠原始文本时展示 IP 属地，city/region 仅保留原值而不推断地名，且不使用作者位置或请求地区推定作品发布地。

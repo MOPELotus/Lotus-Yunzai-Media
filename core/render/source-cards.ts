@@ -52,6 +52,8 @@ export interface SourceCard {
  readonly blocks?: readonly ArticleBlock[]
  readonly duration?: number
  readonly createdAt?: number
+ readonly publication?: { readonly ipAttribution?: string }
+ readonly notices?: readonly string[]
  readonly media?: readonly unknown[]
  readonly warnings?: readonly string[]
  readonly music?: { readonly title?: string; readonly author?: string }
@@ -343,6 +345,10 @@ async function news(p: SourceCanvas,data: SourceCard,template: SourceTemplate){
   }
  }else{
   await newsImage(p,data.cover||data.image)
+  if(template==='douyin-info'){
+   if(data.publication?.ipAttribution)p.y+=p.text($t("core.render.source-cards.douyin_work_ip",{value:data.publication.ipAttribution}),30,p.y,p.width-60,18,MUTED,{leading:28,literal:true})+16
+   for(const notice of data.notices||[])p.y+=p.text(notice,30,p.y,p.width-60,20,GOLD,{leading:32,literal:true})+16
+  }
   if(data.desc)p.y+=p.text(data.desc,30,p.y,p.width-60,22,WHITE,{leading:36})+20
   if(data.music?.title)p.y+=p.text($t("core.render.source-cards.text_36dfb48472", { "title": data.music.title, "value2": data.music.author||'' }),30,p.y,p.width-60,18,'#c2c5cb')+20
   if(data.collection?.title)p.y+=p.text($t("core.render.source-cards.text_7744c5636a", { "title": data.collection.title }),30,p.y,p.width-60,18,'#c2c5cb')+20

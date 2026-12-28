@@ -1889,7 +1889,10 @@
     "services.music.catalog.nextHintHistory": "发送 #历史日推下一页 或 #历史日推上一页 翻页。",
     "services.music.catalog.nextHintArtist": "发送 #歌手目录下一页 或 #歌手目录上一页 翻页。",
     "services.music.catalog.historyUsage": "https://www.lotusshared.cn/yunzai/",
-    "services.music.catalog.artistUsage": "https://www.lotusshared.cn/yunzai/"
+    "services.music.catalog.artistUsage": "https://www.lotusshared.cn/yunzai/",
+    "services.douyin.model.work_ai_notice": "作品含AI生成内容",
+    "core.render.source-cards.douyin_work_ip": "IP属地：{value}",
+    "services.douyin.command.work_ip": "IP属地：{value}"
   },
   "parameters": {
     "core.render.image.text_e929e6d826": {
@@ -2562,6 +2565,12 @@
     },
     "services.music.catalog.page": {
       "page": "page"
+    },
+    "services.douyin.command.work_ip": {
+      "value": "作品返回的 IP 属地文本"
+    },
+    "core.render.source-cards.douyin_work_ip": {
+      "value": "作品返回的 IP 属地文本"
     }
   }
 }

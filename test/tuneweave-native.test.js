@@ -39,14 +39,14 @@ test("source installs verify their own digest and rebuild only the selected depe
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
-test("reviewed runtime pin replaces the unpatched stable build and survives stable checksum checks", async () => {
+test.each(["1.1.0", "1.2.0"])("reviewed %s runtime pin replaces the unpatched stable build and survives checksum checks", async version => {
   const dir = await mkdtemp(join(tmpdir(), "lotus-tune-reviewed-"))
   const cpu = { platform: "linux", arch: "x64", known: true, system: "glibc:2.39", features: ["sse2", "avx", "avx2"] }
-  const sourcePin = nativeSourcePin("tuneweave", "1.1.0", cpu)
+  const sourcePin = nativeSourcePin("tuneweave", version, cpu)
   const root = join(dir, "instance"), cache = join(dir, "cache"), candidate = join(dir, "artifact", "binary")
   const built = "synthetic-reviewed-runtime", future = "synthetic-next-stable"
   const digest = value => createHash("sha256").update(value).digest("hex")
-  const receipt = { format: 2, component: "tuneweave", version: "1.1.0", repository: sourcePin.repository,
+  const receipt = { format: 2, component: "tuneweave", version, repository: sourcePin.repository,
     revision: sourcePin.revision, sourceSha256: sourcePin.sourceSha256, host: nativeHostFingerprint(cpu), sha256: digest(built) }
   const manifest = version => ({ version, api_version: "v1", compatibility_profiles: ["tuneweave-http-v1"], artifacts: [{
     platform: "linux", architecture: "x86_64", download_url: `https://github.com/MOPELotus/TuneWeave/releases/download/v${version}/fixture`,
@@ -72,13 +72,13 @@ test("reviewed runtime pin replaces the unpatched stable build and survives stab
   try {
     await mkdir(join(root, "bin"), { recursive: true })
     await writeFile(service.executable, "previous-official-stable")
-    expect(await service.verifyInstalled(manifest("1.1.0"))).toBe(false)
+    expect(await service.verifyInstalled(manifest(version))).toBe(false)
     expect(downloads).toEqual([])
-    const selected = await service.downloadRelease(manifest("1.1.0"))
+    const selected = await service.downloadRelease(manifest(version))
     await copyFile(selected.file, service.executable)
     const installedPath = join(cache, "modes", `tuneweave-${nativeCpuFingerprint(cpu)}-installed.json`)
     expect(JSON.parse(await readFile(installedPath, "utf8"))).toEqual(receipt)
-    expect(await service.verifyInstalled(manifest("1.1.0"))).toBe(true)
+    expect(await service.verifyInstalled(manifest(version))).toBe(true)
     expect(downloads).toEqual([])
     expect(builds).toBe(1)
     expect(await readdir(join(cache, "modes"))).toEqual([`tuneweave-${nativeCpuFingerprint(cpu)}-installed.json`])
@@ -87,11 +87,11 @@ test("reviewed runtime pin replaces the unpatched stable build and survives stab
       { ...receipt, host: "another-host" }, { ...receipt, format: 1 },
     ]) {
       await writeFile(installedPath, JSON.stringify(tampered))
-      expect(await service.verifyInstalled(manifest("1.1.0"))).toBe(false)
+      expect(await service.verifyInstalled(manifest(version))).toBe(false)
     }
     await writeFile(installedPath, JSON.stringify(receipt))
     await writeFile(service.executable, "changed-after-install")
-    expect(await service.verifyInstalled(manifest("1.1.0"))).toBe(false)
+    expect(await service.verifyInstalled(manifest(version))).toBe(false)
     const next = await service.downloadRelease(manifest("1.1.1"))
     await copyFile(next.file, service.executable)
     expect(await service.verifyInstalled(manifest("1.1.1"))).toBe(true)
